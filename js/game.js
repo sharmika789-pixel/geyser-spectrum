@@ -2,11 +2,14 @@
   "use strict";
 
   function createGame(elements, roundsPerSession) {
-    var roundLimit = roundsPerSession || 5;
     var MAX_SCORE_MULTIPLIER = 5;
     var MAX_BONUS_SECONDS = 8;
-    var MAX_MISSES = 3;
-    var CORRECT_TO_WIN = 3;
+    var rules = {
+      roundLimit: roundsPerSession || 5,
+      missLimit: 3,
+      correctToWin: 3,
+      basePoints: 100
+    };
     var state = {
       active: false,
       round: 0,
@@ -34,7 +37,22 @@
       return sample;
     }
 
-    function start() {
+    function start(nextRules) {
+      if (nextRules) {
+        if (!Number.isInteger(nextRules.roundLimit) || nextRules.roundLimit < 1 ||
+            !Number.isInteger(nextRules.missLimit) || nextRules.missLimit < 1 ||
+            !Number.isInteger(nextRules.correctToWin) || nextRules.correctToWin < 1 ||
+            nextRules.correctToWin > nextRules.roundLimit ||
+            !Number.isFinite(nextRules.basePoints) || nextRules.basePoints < 1) {
+          throw new Error("Invalid level rules.");
+        }
+        rules = {
+          roundLimit: nextRules.roundLimit,
+          missLimit: nextRules.missLimit,
+          correctToWin: nextRules.correctToWin,
+          basePoints: nextRules.basePoints
+        };
+      }
       state.active = true;
       state.round = 1;
       state.score = 0;
@@ -69,7 +87,7 @@
         state.correct += 1;
         state.streak += 1;
         var multiplier = Math.min(MAX_SCORE_MULTIPLIER, 1 + Math.floor((state.streak - 1) / 2));
-        var award = 100 * multiplier;
+        var award = rules.basePoints * multiplier;
         state.score += award;
         state.multiplier = Math.min(MAX_SCORE_MULTIPLIER, 1 + Math.floor(state.streak / 2));
         state.timeBonus = Math.min(MAX_BONUS_SECONDS, state.streak * 2);
@@ -86,7 +104,7 @@
       state.multiplier = 1;
       state.timeBonus = 0;
       state.misses += 1;
-      var lost = state.misses >= MAX_MISSES;
+      var lost = state.misses >= rules.missLimit;
       if (lost) {
         state.active = false;
       }
@@ -103,7 +121,7 @@
       state.multiplier = 1;
       state.timeBonus = 0;
       state.misses += 1;
-      var lost = state.misses >= MAX_MISSES;
+      var lost = state.misses >= rules.missLimit;
       if (lost) {
         state.active = false;
       }
@@ -114,7 +132,7 @@
       if (!state.active) {
         return {
           done: true,
-          won: state.correct >= CORRECT_TO_WIN && state.misses < MAX_MISSES,
+          won: state.correct >= rules.correctToWin && state.misses < rules.missLimit,
           sample: null,
           state: getState()
         };
@@ -122,11 +140,11 @@
       if (!state.answered) {
         return { done: false, sample: state.sample, state: getState() };
       }
-      if (state.round >= roundLimit) {
+      if (state.round >= rules.roundLimit) {
         state.active = false;
         return {
           done: true,
-          won: state.correct >= CORRECT_TO_WIN && state.misses < MAX_MISSES,
+          won: state.correct >= rules.correctToWin && state.misses < rules.missLimit,
           sample: null,
           state: getState()
         };
@@ -139,12 +157,13 @@
       return {
         active: state.active,
         round: state.round,
-        roundLimit: roundLimit,
+        roundLimit: rules.roundLimit,
         score: state.score,
         correct: state.correct,
         misses: state.misses,
-        missLimit: MAX_MISSES,
-        correctToWin: CORRECT_TO_WIN,
+        missLimit: rules.missLimit,
+        correctToWin: rules.correctToWin,
+        basePoints: rules.basePoints,
         streak: state.streak,
         multiplier: state.multiplier,
         timeBonus: state.timeBonus,

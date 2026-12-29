@@ -5,6 +5,25 @@
   var geothermalWorld = window.GeothermalWorld.create(document.getElementById("world-canvas"));
   var game = window.SpectrumGame.create(elements, 5);
   var spectroscope = window.Spectroscope.create(document.getElementById("spectrum-canvas"));
+  var LEVEL_CONFIGS = {
+    1: {
+      roundLimit: 5,
+      correctToWin: 3,
+      missLimit: 3,
+      basePoints: 100,
+      pressureCycle: 18000
+    },
+    2: {
+      roundLimit: 6,
+      correctToWin: 4,
+      missLimit: 3,
+      basePoints: 150,
+      pressureCycle: 12000
+    }
+  };
+  var LEVEL_PROGRESS_KEY = "geyser-spectrum-highest-unlocked-level";
+  var currentLevel = 1;
+  var highestUnlockedLevel = 1;
   var gameMode = "beginner";
   var BEGINNER_DURATION_SECONDS = 90;
   var CHALLENGE_DURATION_SECONDS = 30;
@@ -29,6 +48,13 @@
   var gameModeNote = document.getElementById("game-mode-note");
   var gameModeMeta = document.getElementById("game-mode-meta");
   var gamePlay = document.getElementById("game-play");
+  var levelSelectButtons = document.querySelectorAll("[data-level-select]");
+  var levelObjectiveTitle = document.getElementById("level-objective-title");
+  var levelObjectiveText = document.getElementById("level-objective-text");
+  var levelScoringNote = document.getElementById("level-scoring-note");
+  var levelThreeStatus = document.getElementById("level-three-status");
+  var levelThreeAccess = document.getElementById("level-three-access");
+  var progressSaveStatus = document.getElementById("progress-save-status");
   var laneLocks = document.getElementById("lane-locks");
   var laneLockCards = [
     document.getElementById("lane-lock-one"),
@@ -48,12 +74,17 @@
   var levelResultSymbol = document.getElementById("level-result-symbol");
   var levelResultTitle = document.getElementById("level-result-title");
   var levelResultCopy = document.getElementById("level-result-copy");
+  var levelUnlockNotice = document.getElementById("level-unlock-notice");
+  var levelUnlockKicker = document.getElementById("level-unlock-kicker");
+  var levelUnlockTitle = document.getElementById("level-unlock-title");
   var levelReward = document.getElementById("level-reward");
   var levelRewardName = document.getElementById("level-reward-name");
   var restartLevelButton = document.getElementById("restart-level-button");
+  var continueLevelButton = document.getElementById("continue-level-button");
   var hudScore = document.getElementById("hud-score");
   var hudCombo = document.getElementById("hud-combo");
   var hudLevel = document.getElementById("hud-level");
+  var hudLevelTotal = document.getElementById("hud-level-total");
   var comboMultiplier = document.getElementById("combo-multiplier");
   var scorePop = document.getElementById("score-pop");
   var hudTimeBonus = document.getElementById("hud-time-bonus");
@@ -86,11 +117,72 @@
     return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
   }
 
+  function loadLevelProgress() {
+    try {
+      var savedLevel = window.localStorage.getItem(LEVEL_PROGRESS_KEY);
+      if (savedLevel === null) {
+        return;
+      }
+      var parsedLevel = Number(savedLevel);
+      if (parsedLevel === 1 || parsedLevel === 2 || parsedLevel === 3) {
+        highestUnlockedLevel = parsedLevel;
+      } else {
+        progressSaveStatus.textContent = "Saved level progress was invalid; this session starts at Level 1.";
+        console.warn("Ignoring invalid saved Geyser Spectrum level progress:", savedLevel);
+      }
+    } catch (error) {
+      progressSaveStatus.textContent = "Level unlocks could not be loaded and will last only this visit.";
+      console.error("Unable to load Geyser Spectrum level progress.", error);
+    }
+  }
+
+  function saveHighestUnlockedLevel(level) {
+    highestUnlockedLevel = Math.max(highestUnlockedLevel, level);
+    updateLevelSelection();
+    try {
+      window.localStorage.setItem(LEVEL_PROGRESS_KEY, String(highestUnlockedLevel));
+    } catch (error) {
+      progressSaveStatus.textContent = "Level unlocked for this visit, but browser storage could not save it.";
+      console.error("Unable to save Geyser Spectrum level progress.", error);
+    }
+  }
+
+  function updateLevelSelection() {
+    levelSelectButtons.forEach(function (button) {
+      var level = Number(button.getAttribute("data-level-select"));
+      var unlocked = level <= highestUnlockedLevel;
+      var selected = level === currentLevel;
+      button.disabled = !unlocked || game.getState().active;
+      button.classList.toggle("is-active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.querySelector("[data-level-access]").textContent = !unlocked
+        ? "LOCKED"
+        : selected ? "SELECTED" : "UNLOCKED";
+    });
+    var levelThreeUnlocked = highestUnlockedLevel >= 3;
+    levelThreeStatus.classList.toggle("is-unlocked", levelThreeUnlocked);
+    levelThreeStatus.setAttribute("aria-label", levelThreeUnlocked
+      ? "Level 3 unlocked; gameplay coming soon"
+      : "Level 3 locked");
+    levelThreeAccess.textContent = levelThreeUnlocked ? "UNLOCKED · SOON" : "LOCKED";
+  }
+
+  function updateLevelPresentation() {
+    var config = LEVEL_CONFIGS[currentLevel];
+    geothermalWorld.setPressureCycle(config.pressureCycle);
+    hudLevelTotal.textContent = "OF " + String(config.roundLimit).padStart(2, "0");
+    sessionProgress.setAttribute("aria-valuemax", String(config.roundLimit));
+    progressLabel.textContent = config.roundLimit + " SAMPLES";
+    updateLevelObjectives(game.getState());
+    updateLevelSelection();
+  }
+
   function updateModeControls() {
     var disabled = game.getState().active;
     gameModeButtons.forEach(function (button) {
       button.disabled = disabled;
     });
+    updateLevelSelection();
   }
 
   function updateGameModePresentation() {
@@ -136,11 +228,12 @@
         : splitLane
           ? "A gentler 60-second countdown gives you time to read both lanes."
           : "Start a 30-second field challenge when you’re ready.";
-      gameButton.querySelector("span:first-child").textContent =
-        beginner ? "Begin guided practice" : splitLane ? "Enter split lanes" : "Begin field session";
+      gameButton.querySelector("span:first-child").textContent = currentLevel > 1
+        ? "Begin Level " + currentLevel
+        : beginner ? "Begin guided practice" : splitLane ? "Enter split lanes" : "Begin field session";
     }
     updateSplitLaneReadouts(null);
-    updateLevelObjectives(game.getState());
+    updateLevelPresentation();
     updateModeControls();
   }
 
@@ -276,6 +369,17 @@
     });
   });
 
+  levelSelectButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      var level = Number(button.getAttribute("data-level-select"));
+      if (game.getState().active || level > highestUnlockedLevel || !LEVEL_CONFIGS[level]) {
+        return;
+      }
+      currentLevel = level;
+      updateGameModePresentation();
+    });
+  });
+
   prismAngle.addEventListener("input", updatePrismSettings);
   slitWidth.addEventListener("input", updatePrismSettings);
   spectrumModeButtons.forEach(function (button) {
@@ -331,11 +435,23 @@
     displayedLevel = level;
     progressLabelHud.textContent = completed + " / " + state.roundLimit + " SAMPLES COMPLETE";
     sessionProgress.setAttribute("aria-valuenow", String(completed));
+    sessionProgress.setAttribute("aria-valuemax", String(state.roundLimit));
     sessionProgressBar.style.width = (completed / state.roundLimit * 100) + "%";
+    hudLevelTotal.textContent = "OF " + String(state.roundLimit).padStart(2, "0");
   }
 
   function updateLevelObjectives(state) {
-    missCounter.textContent = state.misses + " / " + state.missLimit + " MISSES";
+    var config = LEVEL_CONFIGS[currentLevel];
+    var missesAllowed = config.missLimit - 1;
+    levelObjectiveTitle.textContent = "LEVEL " + currentLevel + " OBJECTIVE";
+    levelObjectiveText.textContent = "Finish " + config.roundLimit + " samples with " +
+      config.correctToWin + "+ locks open";
+    levelScoringNote.textContent = currentLevel === 1
+      ? config.basePoints + " PTS / LOCK · COMBO MULTIPLIERS · 3 MISSES ENDS RUN"
+      : config.basePoints + " PTS / LOCK · COMBO MULTIPLIERS · " + missesAllowed + " MISSES ALLOWED";
+    missCounter.textContent = currentLevel === 1
+      ? state.misses + " / " + state.missLimit + " MISSES"
+      : Math.min(state.misses, missesAllowed) + " / " + missesAllowed + " MISSES ALLOWED";
     missCounter.classList.toggle("is-warning", state.misses >= state.missLimit - 1);
   }
 
@@ -484,9 +600,9 @@
     advanceTimeout = 0;
     sessionFinished = true;
     nextRoundBonusSeconds = 0;
-    sampleName.textContent = won ? "Level 1 complete" : "Level 1 ended";
+    sampleName.textContent = won ? "Level " + currentLevel + " complete" : "Level " + currentLevel + " ended";
     spectroscope.setLines([]);
-    roundLabel.textContent = won ? "LEVEL COMPLETE" : "LEVEL LOST";
+    roundLabel.textContent = won ? "LEVEL " + currentLevel + " COMPLETE" : "LEVEL " + currentLevel + " LOST";
     answerOptions.disabled = true;
     setLockTarget(null);
     updateScore(state);
@@ -504,19 +620,38 @@
     gamePlay.inert = true;
     gamePlay.setAttribute("aria-hidden", "true");
 
-    levelResultScreen.className = "level-result-screen " + (won ? "is-win" : "is-loss");
-    levelResultKicker.textContent = won ? "LEVEL 1 COMPLETE" : "LEVEL 1 / FIELD CLOSED";
+    if (won && currentLevel < 3) {
+      saveHighestUnlockedLevel(currentLevel + 1);
+    }
+    var unlockNextLevel = won && currentLevel < 3;
+    var levelTwoVictory = won && currentLevel === 2;
+    levelResultScreen.className = "level-result-screen " + (won ? "is-win" : "is-loss") +
+      (currentLevel === 2 ? " is-level-two" : "");
+    levelResultKicker.textContent = won
+      ? "LEVEL " + currentLevel + " COMPLETE"
+      : "LEVEL " + currentLevel + " / FIELD CLOSED";
     levelResultSymbol.textContent = won ? "✦" : "×";
-    levelResultTitle.textContent = won ? "The spectrum is yours." : "The signal faded.";
+    levelResultTitle.textContent = won
+      ? currentLevel === 2 ? "Pressure mastered." : "The spectrum is yours."
+      : "The signal faded.";
     levelResultCopy.textContent = won
-      ? "You opened " + state.correct + " of 5 elemental locks and earned " + state.score + " points."
-      : "Three samples were missed. You opened " + state.correct + " locks and earned " +
-        state.score + " points. Take a breath, then try again.";
+      ? "You opened " + state.correct + " of " + state.roundLimit + " elemental locks and earned " +
+        state.score + " points."
+      : "You opened " + state.correct + " locks; " + state.correctToWin +
+        " were needed. Your score was " + state.score + " points. Adjust your approach and try again.";
+    levelUnlockNotice.hidden = !unlockNextLevel;
+    levelUnlockKicker.textContent = levelTwoVictory ? "NEXT EXPEDITION OPEN" : "PRESSURE RUN UNLOCKED";
+    levelUnlockTitle.textContent = levelTwoVictory
+      ? "LEVEL 3 UNLOCKED · GAMEPLAY COMING SOON"
+      : "LEVEL 2 · 12-SECOND GEYSER CYCLES";
+    continueLevelButton.hidden = !won || currentLevel !== 1;
+    continueLevelButton.querySelector("span:first-child").textContent = "Begin Level 2";
     levelReward.hidden = !won;
     levelRewardName.textContent = won ? rewardForScore(state.score) : "";
+    restartLevelButton.querySelector("span:first-child").textContent = "Restart Level " + currentLevel;
     levelResultScreen.hidden = false;
     updateModeControls();
-    restartLevelButton.focus();
+    (continueLevelButton.hidden ? restartLevelButton : continueLevelButton).focus();
   }
 
   function showFinished(state) {
@@ -543,10 +678,12 @@
     displayedLevel = 0;
     nextRoundBonusSeconds = 0;
     levelResultScreen.hidden = true;
-    levelResultScreen.classList.remove("is-win", "is-loss");
+    levelResultScreen.classList.remove("is-win", "is-loss", "is-level-two");
+    levelUnlockNotice.hidden = true;
+    continueLevelButton.hidden = true;
     gamePlay.inert = false;
     gamePlay.removeAttribute("aria-hidden");
-    var sample = game.start();
+    var sample = game.start(LEVEL_CONFIGS[currentLevel]);
     showSample(sample, game.getState());
     gameButton.focus();
   }
@@ -673,7 +810,7 @@
     var state = game.getState();
     if (!state.active) {
       nextRoundBonusSeconds = 0;
-      showSample(game.start(), game.getState());
+      showSample(game.start(LEVEL_CONFIGS[currentLevel]), game.getState());
       updateScore(game.getState());
       return;
     }
@@ -734,5 +871,14 @@
   });
 
   restartLevelButton.addEventListener("click", restartLevel);
+  continueLevelButton.addEventListener("click", function () {
+    if (currentLevel !== 1 || highestUnlockedLevel < 2) {
+      return;
+    }
+    currentLevel = 2;
+    updateGameModePresentation();
+    restartLevel();
+  });
+  loadLevelProgress();
   updateGameModePresentation();
 })();

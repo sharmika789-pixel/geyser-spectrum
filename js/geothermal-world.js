@@ -1043,6 +1043,13 @@
     updateAnimation();
 
     return Object.freeze({
+      setPressureCycle: function (milliseconds) {
+        if (!Number.isFinite(milliseconds) || milliseconds <= 0) {
+          throw new Error("The geyser pressure cycle must be a positive duration.");
+        }
+        eruptionPeriod = milliseconds;
+        draw(performance.now());
+      },
       setEnvironment: function (nextEnvironment) {
         environment = nextEnvironment === "split-lane" ? "split-lane" : "basin";
         if (reducedMotion) {

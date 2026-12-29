@@ -9,12 +9,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=6">
+    <link rel="stylesheet" href="styles.css?v=8">
     <script src="js/elements.js?v=2" defer></script>
-    <script src="js/geothermal-world.js?v=3" defer></script>
+    <script src="js/geothermal-world.js?v=5" defer></script>
     <script src="js/spectroscope.js?v=8" defer></script>
-    <script src="js/game.js?v=6" defer></script>
-    <script src="js/main.js?v=13" defer></script>
+    <script src="js/game.js?v=8" defer></script>
+    <script src="js/main.js?v=15" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -115,10 +115,22 @@
               <button class="game-mode-button" type="button" data-game-mode="split-lane" aria-pressed="false">SPLIT LANE</button>
             </div>
             <p class="game-mode-note" id="game-mode-note">ONE BRIGHT TARGET · 90 SECONDS PER SAMPLE</p>
-            <div class="level-objectives" aria-label="Level 1 objectives">
-              <div><span>LEVEL 1 OBJECTIVE</span><strong>Finish 5 samples with 3+ locks open</strong></div>
+            <div class="level-selector" role="group" aria-label="Choose an unlocked level">
+              <button class="level-step is-active" type="button" data-level-select="1" aria-pressed="true">
+                <span>LEVEL 1</span><small data-level-access="1">START</small>
+              </button>
+              <button class="level-step" type="button" data-level-select="2" aria-pressed="false" disabled>
+                <span>LEVEL 2</span><small data-level-access="2">LOCKED</small>
+              </button>
+              <div class="level-step level-step-future" id="level-three-status" aria-label="Level 3 locked">
+                <span>LEVEL 3</span><small id="level-three-access">LOCKED</small>
+              </div>
+            </div>
+            <p class="progress-save-status" id="progress-save-status" role="status" aria-live="polite"></p>
+            <div class="level-objectives" aria-label="Current level objectives">
+              <div><span id="level-objective-title">LEVEL 1 OBJECTIVE</span><strong id="level-objective-text">Finish 5 samples with 3+ locks open</strong></div>
               <strong class="miss-counter" id="miss-counter">0 / 3 MISSES</strong>
-              <p>100 PTS / LOCK · COMBO MULTIPLIERS · 3 MISSES ENDS RUN</p>
+              <p id="level-scoring-note">100 PTS / LOCK · COMBO MULTIPLIERS · 3 MISSES ENDS RUN</p>
             </div>
             <div class="game-hud" aria-label="Session dashboard">
               <div class="hud-stat timer-stat">
@@ -141,7 +153,7 @@
               <div class="hud-stat">
                 <span class="hud-label">LEVEL</span>
                 <strong class="hud-value" id="hud-level">01</strong>
-                <span class="hud-caption">OF 05</span>
+                <span class="hud-caption" id="hud-level-total">OF 05</span>
               </div>
             </div>
             <div class="hud-progress">
@@ -193,10 +205,17 @@
               <span class="result-symbol" id="level-result-symbol" aria-hidden="true">✦</span>
               <h2 id="level-result-title">The spectrum is yours.</h2>
               <p id="level-result-copy"></p>
+              <div class="level-unlock-notice" id="level-unlock-notice" hidden>
+                <span id="level-unlock-kicker">NEXT LEVEL UNLOCKED</span>
+                <strong id="level-unlock-title"></strong>
+              </div>
               <div class="level-reward" id="level-reward">
                 <span>REWARD EARNED</span>
                 <strong id="level-reward-name"></strong>
               </div>
+              <button class="primary-button" id="continue-level-button" type="button" hidden>
+                <span>Begin Level 2</span><span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
               <button class="primary-button" id="restart-level-button" type="button"><span>Restart Level 1</span><span class="button-arrow" aria-hidden="true">↻</span></button>
             </section>
           </aside>
