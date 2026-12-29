@@ -9,12 +9,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=12">
+    <link rel="stylesheet" href="styles.css?v=13">
     <script src="js/elements.js?v=4" defer></script>
-    <script src="js/geothermal-world.js?v=8" defer></script>
+    <script src="js/audio.js?v=1" defer></script>
+    <script src="js/geothermal-world.js?v=9" defer></script>
     <script src="js/spectroscope.js?v=11" defer></script>
     <script src="js/game.js?v=11" defer></script>
-    <script src="js/main.js?v=19" defer></script>
+    <script src="js/main.js?v=20" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -27,7 +28,18 @@
           <a class="nav-link is-current" href="#lab">The lab</a>
           <a class="nav-link" href="#field-guide">Field guide</a>
         </nav>
-        <div class="field-status"><span class="status-dot"></span><span>FIELD SESSION</span><span class="status-divider"></span><span id="session-score">00 PTS</span>        </div>
+        <div class="field-status">
+          <span class="status-dot"></span><span>FIELD SESSION</span><span class="status-divider"></span><span id="session-score">00 PTS</span>
+          <details class="audio-console">
+            <summary aria-label="Open sound controls" title="Sound controls"><span aria-hidden="true">♫</span></summary>
+            <div class="audio-popover" role="group" aria-label="Game audio controls">
+              <div class="audio-popover-heading"><span>FIELD AUDIO</span><span id="sound-status" role="status" aria-live="polite">Sound starts with your first interaction.</span></div>
+              <button class="audio-toggle" id="sound-toggle" type="button" aria-pressed="true" aria-label="Mute all game audio">SOUND ON</button>
+              <label for="sound-volume">MASTER VOLUME <output id="sound-volume-value" for="sound-volume">32%</output></label>
+              <input id="sound-volume" type="range" min="0" max="100" value="32" step="1" aria-valuetext="32 percent">
+            </div>
+          </details>
+        </div>
       </header>
 
       <section class="world-hero" role="group" tabindex="0" aria-label="Interactive geothermal world" aria-describedby="world-controls">

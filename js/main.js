@@ -5,6 +5,12 @@
   var geothermalWorld = window.GeothermalWorld.create(document.getElementById("world-canvas"));
   var game = window.SpectrumGame.create(elements, 5);
   var spectroscope = window.Spectroscope.create(document.getElementById("spectrum-canvas"));
+  var audio = window.GeyserAudio.create(
+    document.getElementById("sound-toggle"),
+    document.getElementById("sound-volume"),
+    document.getElementById("sound-volume-value"),
+    document.getElementById("sound-status")
+  );
   var LEVEL_CONFIGS = {
     1: {
       roundLimit: 5,
@@ -203,6 +209,9 @@
       button.querySelector("[data-level-access]").textContent = !unlocked
         ? "LOCKED"
         : selected ? "SELECTED" : "UNLOCKED";
+    });
+    geothermalWorld.setEruptionHandler(function () {
+      audio.playEruption();
     });
     var levelThreeUnlocked = highestUnlockedLevel >= 3;
     levelThreeStatus.classList.toggle("is-unlocked", levelThreeUnlocked);
@@ -721,6 +730,7 @@
     if (result.result !== "timed_out") {
       return;
     }
+    audio.playMiss();
     if (result.lost) {
       showLevelResult(false, result.state);
       return;
@@ -859,6 +869,7 @@
     if (finaleVictory) {
       geothermalWorld.setPressureCycle(1800);
       geothermalWorld.setEnvironment("finale");
+      audio.playFinale();
     }
     levelResultKicker.textContent = won
       ? "LEVEL " + currentLevel + " COMPLETE"
@@ -938,6 +949,13 @@
   function revealResult(result, analysis) {
     var state = result.state;
     lockMatch.textContent = analysis.confidence + "%";
+    if (result.result === "correct") {
+      audio.playMatch(state.streak);
+    } else if (result.result === "misaligned" || result.result === "try_again") {
+      audio.playMismatch();
+    } else if (result.result === "incorrect") {
+      audio.playMiss();
+    }
 
     if (result.result === "misaligned") {
       if (gameMode === "beginner" && currentLevel < 3) {

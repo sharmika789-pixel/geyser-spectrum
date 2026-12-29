@@ -28,6 +28,8 @@
     var player = null;
     var environment = "basin";
     var hazardCollisionHandler = null;
+    var eruptionHandler = null;
+    var lastEruptionCycles = {};
     var keys = { left: false, right: false };
     var jumpQueued = false;
     var pointer = { x: 0, y: 0, active: false };
@@ -321,6 +323,13 @@
 
     function drawGeyser(vent, elapsed) {
       var state = getVentState(vent, elapsed);
+      if (state.stage === "erupting" && eruptionHandler) {
+        var eruptionKey = state.cycle + ":" + eruptionPeriod;
+        if (lastEruptionCycles[vent.id] !== eruptionKey) {
+          lastEruptionCycles[vent.id] = eruptionKey;
+          eruptionHandler(vent.id);
+        }
+      }
       var intensity = state.intensity;
       var sourceX = width * vent.position;
       var ground = surfaceAt(sourceX);
@@ -1259,6 +1268,12 @@
           throw new Error("The hazard collision handler must be a function or null.");
         }
         hazardCollisionHandler = handler;
+      },
+      setEruptionHandler: function (handler) {
+        if (handler !== null && typeof handler !== "function") {
+          throw new Error("The eruption handler must be a function or null.");
+        }
+        eruptionHandler = handler;
       },
       setPressureCycle: function (milliseconds) {
         if (!Number.isFinite(milliseconds) || milliseconds <= 0) {
