@@ -18,7 +18,7 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 
 ## Game
 
-Explore the animated geothermal basin, then Start a field session and identify five unknown Hydrogen, Helium, or Neon samples from their emission lines. Each sample has a 30-second countdown; missed samples advance automatically and reset the combo. Correct answers earn points, with a streak bonus for consecutive correct identifications.
+Explore the animated geothermal basin, then Start a field session and identify five unknown Hydrogen, Helium, or Neon samples from their emission lines. Each sample has a 30-second countdown; missed samples advance automatically and reset the combo. Consecutive accurate matches build a score multiplier (up to 5×) and award up to 8 bonus seconds for the next sample.
 
 The session HUD tracks the countdown, score, correct-answer combo, current level, and sample progress.
 

@@ -3,11 +3,15 @@
 
   function createGame(elements, roundsPerSession) {
     var roundLimit = roundsPerSession || 5;
+    var MAX_SCORE_MULTIPLIER = 5;
+    var MAX_BONUS_SECONDS = 8;
     var state = {
       active: false,
       round: 0,
       score: 0,
       streak: 0,
+      multiplier: 1,
+      timeBonus: 0,
       sample: null,
       answered: false,
       lastSampleName: null
@@ -22,6 +26,7 @@
       state.sample = sample;
       state.lastSampleName = sample.name;
       state.answered = false;
+      state.timeBonus = 0;
       return sample;
     }
 
@@ -30,6 +35,8 @@
       state.round = 1;
       state.score = 0;
       state.streak = 0;
+      state.multiplier = 1;
+      state.timeBonus = 0;
       state.lastSampleName = null;
       return chooseSample();
     }
@@ -49,12 +56,24 @@
 
       state.answered = true;
       if (guess === state.sample.name) {
-        state.score += 100 + state.streak * 25;
         state.streak += 1;
-        return { result: "correct", state: getState() };
+        var multiplier = Math.min(MAX_SCORE_MULTIPLIER, 1 + Math.floor((state.streak - 1) / 2));
+        var award = 100 * multiplier;
+        state.score += award;
+        state.multiplier = Math.min(MAX_SCORE_MULTIPLIER, 1 + Math.floor(state.streak / 2));
+        state.timeBonus = Math.min(MAX_BONUS_SECONDS, state.streak * 2);
+        return {
+          result: "correct",
+          state: getState(),
+          award: award,
+          multiplier: multiplier,
+          timeBonus: state.timeBonus
+        };
       }
 
       state.streak = 0;
+      state.multiplier = 1;
+      state.timeBonus = 0;
       return { result: "incorrect", state: getState() };
     }
 
@@ -65,6 +84,8 @@
 
       state.answered = true;
       state.streak = 0;
+      state.multiplier = 1;
+      state.timeBonus = 0;
       return { result: "timed_out", state: getState() };
     }
 
@@ -87,6 +108,8 @@
         roundLimit: roundLimit,
         score: state.score,
         streak: state.streak,
+        multiplier: state.multiplier,
+        timeBonus: state.timeBonus,
         sample: state.sample,
         answered: state.answered
       };

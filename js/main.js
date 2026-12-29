@@ -21,6 +21,9 @@
   var hudScore = document.getElementById("hud-score");
   var hudCombo = document.getElementById("hud-combo");
   var hudLevel = document.getElementById("hud-level");
+  var comboMultiplier = document.getElementById("combo-multiplier");
+  var scorePop = document.getElementById("score-pop");
+  var hudTimeBonus = document.getElementById("hud-time-bonus");
   var progressLabelHud = document.getElementById("hud-progress-label");
   var sessionProgress = document.getElementById("session-progress");
   var sessionProgressBar = document.getElementById("session-progress-bar");
@@ -28,6 +31,11 @@
   var roundDeadline = 0;
   var advanceTimeout = 0;
   var ROUND_DURATION_SECONDS = 30;
+  var activeRoundDurationSeconds = ROUND_DURATION_SECONDS;
+  var nextRoundBonusSeconds = 0;
+  var displayedStreak = 0;
+  var displayedLevel = 0;
+  var animationTimers = {};
   var answerOptions = document.getElementById("answer-options");
   var gameButton = document.getElementById("game-button");
   var gameDescription = document.getElementById("game-description");
@@ -83,16 +91,45 @@
   });
 
   function updateScore(state) {
+    var streak = state.streak || 0;
     scoreDisplay.textContent = String(state.score).padStart(2, "0") + " PTS";
     hudScore.textContent = String(state.score).padStart(4, "0");
-    hudCombo.textContent = "×" + (state.streak || 0);
-    hudCombo.classList.toggle("is-combo", state.streak >= 2);
+    hudCombo.textContent = "×" + streak;
+    hudCombo.classList.toggle("is-combo", streak >= 2);
+    comboMultiplier.textContent = (state.multiplier || 1) + "× MULTIPLIER";
+    if (streak > displayedStreak) {
+      playAnimation(hudCombo, "is-incrementing", 500);
+    }
+    displayedStreak = streak;
+  }
+
+  function playAnimation(element, className, duration) {
+    var key = element.id + ":" + className;
+    window.clearTimeout(animationTimers[key]);
+    element.classList.remove(className);
+    void element.offsetWidth;
+    element.classList.add(className);
+    animationTimers[key] = window.setTimeout(function () {
+      element.classList.remove(className);
+      delete animationTimers[key];
+    }, duration);
+  }
+
+  function showScoreAward(result) {
+    scorePop.textContent = "+" + result.award + " · " + result.multiplier + "×";
+    playAnimation(scorePop, "is-visible", 900);
+    playAnimation(document.querySelector(".game-card"), "is-celebrating", 900);
   }
 
   function updateProgress(state) {
     var completed = state.round - (state.answered ? 0 : 1);
     completed = Math.max(0, Math.min(state.roundLimit, completed));
-    hudLevel.textContent = String(Math.max(1, state.round)).padStart(2, "0");
+    var level = Math.max(1, state.round);
+    hudLevel.textContent = String(level).padStart(2, "0");
+    if (displayedLevel > 0 && level > displayedLevel) {
+      playAnimation(hudLevel, "is-level-up", 650);
+    }
+    displayedLevel = level;
     progressLabelHud.textContent = completed + " / " + state.roundLimit + " SAMPLES COMPLETE";
     sessionProgress.setAttribute("aria-valuenow", String(completed));
     sessionProgressBar.style.width = (completed / state.roundLimit * 100) + "%";
@@ -113,7 +150,7 @@
     var remaining = Math.max(0, roundDeadline - Date.now());
     var seconds = Math.ceil(remaining / 1000);
     timerValue.textContent = "00:" + String(seconds).padStart(2, "0");
-    timerBar.style.width = (remaining / (ROUND_DURATION_SECONDS * 1000) * 100) + "%";
+    timerBar.style.width = (remaining / (activeRoundDurationSeconds * 1000) * 100) + "%";
     timerStat.classList.toggle("is-low", seconds <= 10 && seconds > 5);
     timerStat.classList.toggle("is-critical", seconds <= 5);
     if (remaining <= 0) {
@@ -122,14 +159,21 @@
     }
   }
 
-  function startRoundTimer() {
+  function startRoundTimer(bonusSeconds) {
     stopRoundTimer();
     window.clearTimeout(advanceTimeout);
     advanceTimeout = 0;
-    roundDeadline = Date.now() + ROUND_DURATION_SECONDS * 1000;
-    timerValue.textContent = "00:30";
+    activeRoundDurationSeconds = ROUND_DURATION_SECONDS + bonusSeconds;
+    roundDeadline = Date.now() + activeRoundDurationSeconds * 1000;
+    timerValue.textContent = "00:" + String(activeRoundDurationSeconds).padStart(2, "0");
     timerBar.style.width = "100%";
     timerStat.classList.remove("is-low", "is-critical");
+    hudTimeBonus.textContent = bonusSeconds > 0 ? "+" + bonusSeconds + "s" : "";
+    hudTimeBonus.setAttribute("aria-label", bonusSeconds > 0 ? bonusSeconds + " bonus seconds added" : "");
+    hudTimeBonus.classList.toggle("is-active", bonusSeconds > 0);
+    if (bonusSeconds > 0) {
+      playAnimation(hudTimeBonus, "is-arriving", 850);
+    }
     roundTimer = window.setInterval(updateTimer, 100);
   }
 
@@ -160,6 +204,11 @@
     lockMatch.textContent = "MISS";
     lockIcon.textContent = "◈";
     lockIcon.className = "lock-readout-icon is-misaligned";
+    nextRoundBonusSeconds = 0;
+    hudTimeBonus.textContent = "";
+    hudTimeBonus.setAttribute("aria-label", "");
+    hudTimeBonus.classList.remove("is-active");
+    playAnimation(document.querySelector(".game-card"), "is-timeout", 650);
     updateScore(result.state);
     updateProgress(result.state);
     advanceTimeout = window.setTimeout(advanceRound, 1300);
@@ -167,6 +216,8 @@
 
   function showSample(sample, state) {
     stopRoundTimer();
+    var bonusSeconds = nextRoundBonusSeconds;
+    nextRoundBonusSeconds = 0;
     sampleName.textContent = "Unknown sample " + String(state.round).padStart(2, "0");
     spectroscope.setLines(sample.lines);
     setLockTarget(null);
@@ -182,7 +233,7 @@
     gameButton.removeAttribute("aria-disabled");
     updateScore(state);
     updateProgress(state);
-    startRoundTimer();
+    startRoundTimer(bonusSeconds);
   }
 
   function showFinished(state) {
@@ -202,6 +253,9 @@
     timerValue.textContent = "00:00";
     timerBar.style.width = "0%";
     timerStat.classList.remove("is-low", "is-critical");
+    hudTimeBonus.textContent = "";
+    hudTimeBonus.setAttribute("aria-label", "");
+    hudTimeBonus.classList.remove("is-active");
     gameButton.querySelector("span:first-child").textContent = "Run it again";
     gameButton.disabled = false;
     gameButton.removeAttribute("aria-disabled");
@@ -231,11 +285,21 @@
     gameButton.removeAttribute("aria-disabled");
 
     if (result.result === "correct") {
+      showScoreAward(result);
+      nextRoundBonusSeconds = state.round < state.roundLimit ? result.timeBonus : 0;
+      hudTimeBonus.textContent = nextRoundBonusSeconds > 0 ? "+" + nextRoundBonusSeconds + "s" : "";
+      hudTimeBonus.setAttribute("aria-label", nextRoundBonusSeconds > 0
+        ? nextRoundBonusSeconds + " bonus seconds awarded for the next sample"
+        : "");
+      hudTimeBonus.classList.toggle("is-active", nextRoundBonusSeconds > 0);
+      var streakMessage = state.streak >= 2 ? " Combo ×" + state.streak + "!" : "";
+      var bonusMessage = nextRoundBonusSeconds > 0 ? " +" + nextRoundBonusSeconds + "s on the next sample." : "";
       lockStatus.textContent = "ELEMENT LOCK OPEN · " + analysis.matched + "/" + analysis.expected + " LINES ALIGNED";
       lockIcon.textContent = "◆";
       lockIcon.className = "lock-readout-icon is-open";
       gameFeedback.textContent = "Correct — " + state.sample.name + " at " +
-        state.sample.lines.map(function (line) { return Math.round(line.wavelength); }).join(", ") + " nm.";
+        state.sample.lines.map(function (line) { return Math.round(line.wavelength); }).join(", ") + " nm. +" +
+        result.award + " points at " + result.multiplier + "×." + streakMessage + bonusMessage;
       gameFeedback.className = "game-feedback is-correct";
       gameButton.querySelector("span:first-child").textContent =
         state.round === state.roundLimit ? "See session results" : "Next sample";
@@ -245,6 +309,11 @@
     lockStatus.textContent = "LOCK REJECTED · " + analysis.matched + "/" + analysis.expected + " TARGET LINES MATCH";
     lockIcon.textContent = "×";
     lockIcon.className = "lock-readout-icon is-misaligned";
+    nextRoundBonusSeconds = 0;
+    hudTimeBonus.textContent = "";
+    hudTimeBonus.setAttribute("aria-label", "");
+    hudTimeBonus.classList.remove("is-active");
+    playAnimation(document.querySelector(".game-card"), "is-shaking", 430);
     gameFeedback.textContent = "Not quite. This fingerprint belongs to " + state.sample.name + ".";
     gameFeedback.className = "game-feedback is-incorrect";
     gameButton.querySelector("span:first-child").textContent =
@@ -254,6 +323,7 @@
   gameButton.addEventListener("click", function () {
     if (sessionFinished) {
       sessionFinished = false;
+      nextRoundBonusSeconds = 0;
       updateScore({ score: 0 });
       showSample(game.start(), game.getState());
       return;
@@ -261,6 +331,7 @@
 
     var state = game.getState();
     if (!state.active) {
+      nextRoundBonusSeconds = 0;
       showSample(game.start(), game.getState());
       updateScore(game.getState());
       return;
