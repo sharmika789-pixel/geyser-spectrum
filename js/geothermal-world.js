@@ -24,6 +24,36 @@
     var height = 1;
     var pixelRatio = 1;
     var randomSeed = 78131;
+    var player = null;
+    var keys = { left: false, right: false };
+    var jumpQueued = false;
+    var pointer = { x: 0, y: 0, active: false };
+    var terrain = [
+      [0, 0.75], [0.13, 0.72], [0.25, 0.76], [0.38, 0.72], [0.52, 0.78],
+      [0.67, 0.72], [0.81, 0.77], [0.93, 0.73], [1, 0.76]
+    ];
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function surfaceAt(x) {
+      var position = clamp(x / width, 0, 1);
+      for (var index = 1; index < terrain.length; index += 1) {
+        if (position <= terrain[index][0]) {
+          var previous = terrain[index - 1];
+          var next = terrain[index];
+          var fraction = (position - previous[0]) / (next[0] - previous[0]);
+          return height * (previous[1] + (next[1] - previous[1]) * fraction);
+        }
+      }
+      return height * terrain[terrain.length - 1][1];
+    }
+
+    function playerSize() {
+      var heightInPixels = Math.max(38, height * 0.13);
+      return { height: heightInPixels, width: heightInPixels * 0.48 };
+    }
 
     function random() {
       randomSeed = (randomSeed * 16807) % 2147483647;
@@ -31,6 +61,7 @@
     }
 
     function rebuildScene() {
+      var previousWidth = width;
       var bounds = canvas.getBoundingClientRect();
       width = Math.max(1, bounds.width);
       height = Math.max(1, bounds.height);
@@ -52,24 +83,47 @@
 
       rocks = [];
       [0.025, 0.13, 0.29, 0.4, 0.78, 0.9, 0.98].forEach(function (position) {
-        var size = width * (0.022 + random() * 0.027);
+        var size = Math.max(26, width * (0.028 + random() * 0.032));
         rocks.push({
           x: width * position,
-          y: height * (0.84 + random() * 0.13),
+          y: surfaceAt(width * position),
           size: size,
-          height: height * (0.038 + random() * 0.042),
+          height: height * (0.045 + random() * 0.04),
           shade: Math.round(random() * 23)
         });
       });
       for (var rockIndex = 0; rockIndex < Math.floor(width / 16); rockIndex += 1) {
         var size = random() * 17 + 5;
+        var rockX = random() * width;
         rocks.push({
-          x: random() * width,
-          y: height * (0.79 + random() * 0.23),
+          x: rockX,
+          y: surfaceAt(rockX),
           size: size,
           height: size * (0.32 + random() * 0.4),
           shade: Math.round(random() * 23)
         });
+      }
+
+      if (!player) {
+        player = {
+          x: width * 0.47,
+          y: surfaceAt(width * 0.47),
+          vx: 0,
+          vy: 0,
+          facing: 1,
+          lookAngle: 0,
+          walkTime: 0,
+          grounded: true,
+          targetX: null,
+          bump: 0
+        };
+      } else {
+        player.x = clamp(player.x / Math.max(1, previousWidth) * width, 0, width);
+        player.targetX = null;
+        player.y = surfaceAt(player.x);
+        player.vx = 0;
+        player.vy = 0;
+        player.grounded = true;
       }
 
       draw(performance.now());
@@ -238,8 +292,318 @@
       });
     }
 
+    function canOccupy(x, feetY) {
+      var size = playerSize();
+      var centerY = feetY - size.height * 0.48;
+      var radius = size.width * 0.28;
+      if (x < size.width * 0.6 || x > width - size.width * 0.6) {
+        return false;
+      }
+
+      var vents = [0.56, 0.69, 0.86];
+      for (var index = 0; index < vents.length; index += 1) {
+        var ventX = width * vents[index];
+        var ventY = surfaceAt(ventX) - size.height * 0.48;
+        var ventRadius = width * (index === 2 ? 0.021 : 0.024);
+        var distanceX = x - ventX;
+        var distanceY = centerY - ventY;
+        if (distanceX * distanceX + distanceY * distanceY < (radius + ventRadius) * (radius + ventRadius)) {
+          return false;
+        }
+      }
+
+      for (var rockIndex = 0; rockIndex < rocks.length; rockIndex += 1) {
+        var rock = rocks[rockIndex];
+        if (rock.size < Math.max(22, width * 0.03)) {
+          continue;
+        }
+        var rockCenterY = rock.y - rock.height * 0.46;
+        var rockRadius = rock.size * 0.4;
+        var rockDistanceX = x - rock.x;
+        var rockDistanceY = centerY - rockCenterY;
+        if (rockDistanceX * rockDistanceX + rockDistanceY * rockDistanceY < (radius + rockRadius) * (radius + rockRadius)) {
+          return false;
+        }
+      }
+
+      return true;
+    }
+
+    function playerNeedsFrame() {
+      return !!player && (
+        keys.left || keys.right || jumpQueued || player.targetX !== null ||
+        Math.abs(player.vx) > 0.2 || !player.grounded || player.bump > 0
+      );
+    }
+
+    function updatePlayer(delta) {
+      var size = playerSize();
+      var direction = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      if (direction !== 0) {
+        player.targetX = null;
+      } else if (player.targetX !== null) {
+        var remaining = player.targetX - player.x;
+        direction = Math.abs(remaining) < 2 ? 0 : Math.sign(remaining);
+        if (direction === 0) {
+          player.targetX = null;
+        }
+      }
+
+      if (jumpQueued && player.grounded) {
+        player.vy = -height * 1.12;
+        player.grounded = false;
+      }
+      jumpQueued = false;
+
+      var maxSpeed = width * 0.34;
+      if (direction !== 0) {
+        player.vx = clamp(player.vx + direction * width * 1.6 * delta, -maxSpeed, maxSpeed);
+      } else {
+        player.vx *= Math.exp(-8 * delta);
+        if (Math.abs(player.vx) < 0.25) {
+          player.vx = 0;
+        }
+      }
+
+      var movement = player.vx * delta;
+      if (player.targetX !== null && Math.abs(player.targetX - player.x) < Math.abs(movement)) {
+        movement = player.targetX - player.x;
+        player.vx = 0;
+        player.targetX = null;
+      }
+      var nextX = player.x + movement;
+      if (movement !== 0 && !canOccupy(nextX, player.y)) {
+        player.vx = 0;
+        player.targetX = null;
+        player.bump = 0.45;
+      } else {
+        player.x = nextX;
+      }
+
+      if (Math.abs(player.vx) > 1) {
+        player.facing = Math.sign(player.vx);
+      }
+      var floor = surfaceAt(player.x);
+      if (!player.grounded) {
+        player.vy += height * 2.65 * delta;
+        player.y += player.vy * delta;
+        if (player.y >= floor) {
+          player.y = floor;
+          player.vy = 0;
+          player.grounded = true;
+        }
+      } else {
+        player.y = floor;
+      }
+      player.walkTime += Math.abs(player.vx) * delta / Math.max(1, width) * 33;
+      player.bump = Math.max(0, player.bump - delta * 2.8);
+
+      if (pointer.active) {
+        var desiredAngle = Math.atan2(pointer.y - (player.y - size.height * 0.72), pointer.x - player.x);
+        var angleDelta = Math.atan2(Math.sin(desiredAngle - player.lookAngle), Math.cos(desiredAngle - player.lookAngle));
+        player.lookAngle += angleDelta * Math.min(1, delta * 10);
+      } else {
+        player.lookAngle += (player.facing * 0.2 - player.lookAngle) * Math.min(1, delta * 5);
+      }
+    }
+
+    function drawExplorer(now) {
+      var size = playerSize();
+      var unit = size.height / 56;
+      var step = player.grounded ? Math.sin(player.walkTime) : 0;
+      var bob = player.grounded ? Math.abs(step) * unit * 1.3 : 0;
+      var centerY = player.y - size.height * 0.72 + bob;
+      var lampDistance = Math.max(72, width * 0.16);
+
+      context.save();
+      context.translate(player.x, centerY);
+      context.rotate(player.lookAngle);
+      var beam = context.createRadialGradient(0, 0, 1, lampDistance * 0.67, 0, lampDistance);
+      beam.addColorStop(0, "rgba(255, 219, 148, 0.2)");
+      beam.addColorStop(0.55, "rgba(246, 183, 109, 0.095)");
+      beam.addColorStop(1, "rgba(246, 183, 109, 0)");
+      context.fillStyle = beam;
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.lineTo(lampDistance, -lampDistance * 0.31);
+      context.quadraticCurveTo(lampDistance * 0.88, 0, lampDistance, lampDistance * 0.31);
+      context.closePath();
+      context.fill();
+      context.restore();
+
+      context.save();
+      context.globalAlpha = 0.6;
+      context.fillStyle = "rgba(7, 11, 10, 0.9)";
+      context.beginPath();
+      context.ellipse(player.x, player.y + unit * 1.5, size.width * 0.72, unit * 3, 0, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+
+      context.save();
+      context.translate(player.x, player.y + bob + player.bump * unit * 2);
+      if (player.facing < 0) {
+        context.scale(-1, 1);
+      }
+      context.scale(unit, unit);
+
+      context.fillStyle = "#493d33";
+      context.beginPath();
+      context.rect(-11, -38, 9, 18);
+      context.fill();
+      context.fillStyle = "#b87350";
+      context.beginPath();
+      context.moveTo(-8, -38);
+      context.lineTo(7, -38);
+      context.lineTo(10, -20);
+      context.lineTo(5, -16);
+      context.lineTo(-7, -17);
+      context.lineTo(-11, -26);
+      context.closePath();
+      context.fill();
+      context.fillStyle = "rgba(255, 212, 151, 0.56)";
+      context.fillRect(-4, -35, 3, 14);
+
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.strokeStyle = "#a7a18b";
+      context.lineWidth = 4;
+      context.beginPath();
+      context.moveTo(-5, -19);
+      context.lineTo(-6 - step * 4, -9);
+      context.lineTo(-8 - step * 5, -2);
+      context.moveTo(5, -19);
+      context.lineTo(6 + step * 4, -9);
+      context.lineTo(8 + step * 5, -2);
+      context.stroke();
+      context.strokeStyle = "#272c27";
+      context.lineWidth = 5;
+      context.beginPath();
+      context.moveTo(-8 - step * 5, -2);
+      context.lineTo(-4 - step * 5, -2);
+      context.moveTo(8 + step * 5, -2);
+      context.lineTo(12 + step * 5, -2);
+      context.stroke();
+
+      context.fillStyle = "#d39c72";
+      context.beginPath();
+      context.arc(0, -45, 7.5, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = "#303c35";
+      context.beginPath();
+      context.ellipse(-0.5, -48, 8.7, 6, 0, Math.PI, Math.PI * 2);
+      context.lineTo(7, -44);
+      context.lineTo(-8, -44);
+      context.closePath();
+      context.fill();
+      context.fillStyle = "#f0c887";
+      context.beginPath();
+      context.arc(7, -47, 1.8, 0, Math.PI * 2);
+      context.fill();
+      context.shadowColor = "#ffcb81";
+      context.shadowBlur = 8 + Math.sin(now * 0.006) * 2;
+      context.fillStyle = "#fff0b7";
+      context.beginPath();
+      context.arc(7, -47, 1.1, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+
+      if (player.bump > 0) {
+        context.save();
+        context.globalAlpha = player.bump;
+        context.strokeStyle = "#f4ab71";
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.arc(player.x, player.y - size.height * 0.48, size.width * (0.8 + player.bump * 0.35), 0, Math.PI * 2);
+        context.stroke();
+        context.restore();
+      }
+    }
+
+    function pointFromEvent(event) {
+      var bounds = canvas.parentElement.getBoundingClientRect();
+      return {
+        x: clamp(event.clientX - bounds.left, 0, width),
+        y: clamp(event.clientY - bounds.top, 0, height)
+      };
+    }
+
+    function onPointerMove(event) {
+      pointer = pointFromEvent(event);
+      pointer.active = true;
+      if (reducedMotion) {
+        var size = playerSize();
+        player.lookAngle = Math.atan2(pointer.y - (player.y - size.height * 0.72), pointer.x - player.x);
+        draw(performance.now());
+      } else {
+        updateAnimation();
+      }
+    }
+
+    function onPointerLeave() {
+      pointer.active = false;
+      if (reducedMotion) {
+        player.lookAngle = player.facing * 0.2;
+        draw(performance.now());
+      }
+    }
+
+    function onPointerDown(event) {
+      if (event.target.closest("a, button, input, label, summary")) {
+        return;
+      }
+      if (event.button !== undefined && event.button !== 0 && event.pointerType !== "touch") {
+        return;
+      }
+      var point = pointFromEvent(event);
+      pointer = { x: point.x, y: point.y, active: true };
+      player.targetX = clamp(point.x, playerSize().width * 0.6, width - playerSize().width * 0.6);
+      canvas.parentElement.focus({ preventScroll: true });
+      updateAnimation();
+    }
+
+    function onKeyDown(event) {
+      if (!visible || document.hidden || !canvas.parentElement.contains(document.activeElement) ||
+          event.target.isContentEditable ||
+          event.target.closest("a, button, input, textarea, select, summary")) {
+        return;
+      }
+
+      var code = event.code || event.key;
+      if (code === "ArrowLeft" || code === "KeyA") {
+        keys.left = true;
+      } else if (code === "ArrowRight" || code === "KeyD") {
+        keys.right = true;
+      } else if (code === "Space" || code === "ArrowUp" || code === "KeyW") {
+        if (!event.repeat && player.grounded) {
+          jumpQueued = true;
+        }
+      } else {
+        return;
+      }
+
+      event.preventDefault();
+      updateAnimation();
+    }
+
+    function onKeyUp(event) {
+      var code = event.code || event.key;
+      if (code === "ArrowLeft" || code === "KeyA") {
+        keys.left = false;
+      } else if (code === "ArrowRight" || code === "KeyD") {
+        keys.right = false;
+      }
+      updateAnimation();
+    }
+
+    function onWindowBlur() {
+      keys.left = false;
+      keys.right = false;
+      jumpQueued = false;
+      updateAnimation();
+    }
+
     function draw(now) {
-      var elapsed = now - startTime;
+      var elapsed = reducedMotion ? 0 : now - startTime;
       context.clearRect(0, 0, width, height);
 
       var sky = context.createLinearGradient(0, 0, 0, height);
@@ -390,6 +754,7 @@
       context.fillRect(0, height * 0.72, width, height * 0.14);
 
       drawRocks();
+      drawExplorer(now);
 
       var vignette = context.createLinearGradient(0, 0, 0, height);
       vignette.addColorStop(0, "rgba(4, 10, 12, 0.14)");
@@ -403,17 +768,26 @@
       if (!running) {
         return;
       }
-      if (now - lastFrame >= 1000 / 30) {
+      var frameInterval = playerNeedsFrame() ? 1000 / 60 : 1000 / 30;
+      if (now - lastFrame >= frameInterval) {
+        var delta = lastFrame === 0 ? 1 / 30 : Math.min(0.05, (now - lastFrame) / 1000);
+        updatePlayer(delta);
         draw(now);
         lastFrame = now;
+        if (reducedMotion && !playerNeedsFrame()) {
+          running = false;
+          frameId = 0;
+          return;
+        }
       }
       frameId = window.requestAnimationFrame(animate);
     }
 
     function updateAnimation() {
-      var shouldRun = !reducedMotion && visible && !document.hidden;
+      var shouldRun = visible && !document.hidden && (!reducedMotion || playerNeedsFrame());
       if (shouldRun && !running) {
         running = true;
+        lastFrame = 0;
         frameId = window.requestAnimationFrame(animate);
       } else if (!shouldRun && running) {
         running = false;
@@ -442,6 +816,12 @@
     }
 
     document.addEventListener("visibilitychange", onVisibilityChange);
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onWindowBlur);
+    canvas.parentElement.addEventListener("pointermove", onPointerMove);
+    canvas.parentElement.addEventListener("pointerleave", onPointerLeave);
+    canvas.parentElement.addEventListener("pointerdown", onPointerDown);
     rebuildScene();
     updateAnimation();
 
@@ -450,6 +830,12 @@
         running = false;
         window.cancelAnimationFrame(frameId);
         document.removeEventListener("visibilitychange", onVisibilityChange);
+        document.removeEventListener("keydown", onKeyDown);
+        document.removeEventListener("keyup", onKeyUp);
+        window.removeEventListener("blur", onWindowBlur);
+        canvas.parentElement.removeEventListener("pointermove", onPointerMove);
+        canvas.parentElement.removeEventListener("pointerleave", onPointerLeave);
+        canvas.parentElement.removeEventListener("pointerdown", onPointerDown);
         if (resizeObserver) {
           resizeObserver.disconnect();
         } else {

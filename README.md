@@ -19,3 +19,5 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 ## Game
 
 Explore the animated geothermal basin, then start a field session and identify five unknown Hydrogen, Helium, or Neon samples from their emission lines. Correct answers earn points, with a streak bonus for consecutive correct identifications.
+
+Focus the geothermal scene, then use the left/right arrow keys or A/D to walk the field explorer and Space to jump over rocks and hot vents. Click or tap the landscape to walk toward a location; the headlamp follows the pointer.
