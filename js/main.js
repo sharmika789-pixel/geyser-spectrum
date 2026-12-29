@@ -11,6 +11,7 @@
       correctToWin: 3,
       missLimit: 3,
       basePoints: 100,
+      comboToWin: 1,
       pressureCycle: 18000,
       elementNames: ["Hydrogen", "Helium", "Neon"]
     },
@@ -19,6 +20,7 @@
       correctToWin: 4,
       missLimit: 3,
       basePoints: 150,
+      comboToWin: 1,
       pressureCycle: 12000,
       elementNames: ["Hydrogen", "Helium", "Neon"]
     },
@@ -27,7 +29,14 @@
       correctToWin: 5,
       missLimit: 3,
       basePoints: 200,
+      comboToWin: 3,
+      minimumConfidence: 90,
       pressureCycle: 9000,
+      durations: {
+        beginner: 45,
+        challenge: 24,
+        "split-lane": 35
+      },
       elementNames: elements.map(function (element) { return element.name; })
     }
   };
@@ -241,7 +250,7 @@
       gameDescription.textContent = "STEP 2 / 3 · Set the incident light angle to the element’s calibration.";
       gameButton.querySelector("span:first-child").textContent = "Confirm beam angle";
     } else {
-      gameDescription.textContent = "STEP 3 / 3 · Narrow the slit and align every absorption target with the emission lines.";
+      gameDescription.textContent = "STEP 3 / 3 · Narrow the slit and align every absorption target at 90%+ confidence.";
       gameButton.querySelector("span:first-child").textContent = "Open spectral lock";
     }
   }
@@ -249,9 +258,12 @@
   function updateGameModePresentation() {
     var beginner = gameMode === "beginner";
     var splitLane = gameMode === "split-lane";
-    ROUND_DURATION_SECONDS = beginner
-      ? BEGINNER_DURATION_SECONDS
-      : splitLane ? SPLIT_LANE_DURATION_SECONDS : CHALLENGE_DURATION_SECONDS;
+    var levelDurations = LEVEL_CONFIGS[currentLevel].durations;
+    ROUND_DURATION_SECONDS = levelDurations
+      ? levelDurations[gameMode]
+      : beginner
+        ? BEGINNER_DURATION_SECONDS
+        : splitLane ? SPLIT_LANE_DURATION_SECONDS : CHALLENGE_DURATION_SECONDS;
     gameCard.classList.toggle("is-beginner", beginner);
     gameCard.classList.toggle("is-split-lane", splitLane);
     laneLocks.hidden = !splitLane;
@@ -260,7 +272,7 @@
       ? "GUIDED BEGINNER"
       : splitLane ? "SPLIT-LANE RUN" : "FIELD CHALLENGE";
     gameModeNote.textContent = currentLevel === 3
-      ? "SIX ELEMENTS · THREE-STEP SPECTRAL LOCK"
+      ? ROUND_DURATION_SECONDS + "S / SAMPLE · " + LEVEL_CONFIGS[currentLevel].comboToWin + "-LOCK COMBO REQUIRED"
       : beginner
       ? "ONE BRIGHT TARGET · 90 SECONDS PER SAMPLE"
       : splitLane
@@ -269,7 +281,7 @@
     timerLabel.textContent = "TIME / " + ROUND_DURATION_SECONDS + "S";
     timerValue.setAttribute("aria-label", ROUND_DURATION_SECONDS + "-second per-sample countdown");
     gameModeMeta.textContent = currentLevel === 3
-      ? "ADVANCED · 3-STEP LOCK"
+      ? "ADVANCED · " + LEVEL_CONFIGS[currentLevel].comboToWin + "-LOCK STREAK"
       : beginner
       ? "GUIDED · TAKE YOUR TIME"
       : splitLane ? "SYNC COMBOS · BONUS TIME" : "CHALLENGE · 30S LIMIT";
@@ -294,13 +306,13 @@
           : currentLevel === 3
             ? "Read the full emission fingerprint, calibrate the beam angle, then align every target line."
             : "Compare the full emission pattern, choose an element, and align every absorption target before time runs out.";
-      gameFeedback.textContent = beginner
-        ? currentLevel === 3
-          ? "Start the advanced run to unlock the three-step instrument."
-          : "Start when you’re ready. There’s no rush."
-        : splitLane
-          ? "A gentler 60-second countdown gives you time to read both lanes."
-          : "Start a 30-second field challenge when you’re ready.";
+      gameFeedback.textContent = currentLevel === 3
+        ? "Open five locks, earn a three-lock combo, and finish each multi-step sample before its timer expires."
+        : beginner
+          ? "Start when you’re ready. There’s no rush."
+          : splitLane
+            ? "A gentler 60-second countdown gives you time to read both lanes."
+            : "Start a 30-second field challenge when you’re ready.";
       gameButton.querySelector("span:first-child").textContent = currentLevel > 1
         ? "Begin Level " + currentLevel
         : beginner ? "Begin guided practice" : splitLane ? "Enter split lanes" : "Begin field session";
@@ -329,7 +341,10 @@
   function analyzeSplitLanes(element) {
     var lanes = splitAbsorptionLanes(element.absorption);
     return lanes.map(function (targetLines) {
-      return spectroscope.analyze(element, { targetLines: targetLines });
+      return spectroscope.analyze(element, {
+        targetLines: targetLines,
+        minimumConfidence: LEVEL_CONFIGS[currentLevel].minimumConfidence
+      });
     });
   }
 
@@ -506,7 +521,9 @@
     hudScore.textContent = String(state.score).padStart(4, "0");
     hudCombo.textContent = "×" + streak;
     hudCombo.classList.toggle("is-combo", streak >= 2);
-    comboMultiplier.textContent = (state.multiplier || 1) + "× MULTIPLIER";
+    comboMultiplier.textContent = currentLevel === 3
+      ? (state.multiplier || 1) + "× MULT · BEST " + state.bestStreak + "/" + state.comboToWin
+      : (state.multiplier || 1) + "× MULTIPLIER";
     if (streak > displayedStreak) {
       playAnimation(hudCombo, "is-incrementing", 500);
     }
@@ -552,10 +569,14 @@
     var missesAllowed = config.missLimit - 1;
     levelObjectiveTitle.textContent = "LEVEL " + currentLevel + " OBJECTIVE";
     levelObjectiveText.textContent = "Finish " + config.roundLimit + " samples with " +
-      config.correctToWin + "+ locks open";
+      config.correctToWin + "+ locks open" +
+      (config.comboToWin > 1 ? " and a " + config.comboToWin + "-lock combo" : "");
     levelScoringNote.textContent = currentLevel === 1
       ? config.basePoints + " PTS / LOCK · COMBO MULTIPLIERS · 3 MISSES ENDS RUN"
-      : config.basePoints + " PTS / LOCK · COMBO MULTIPLIERS · " + missesAllowed + " MISSES ALLOWED";
+      : config.basePoints + " PTS / LOCK · " +
+        (config.comboToWin > 1 ? config.comboToWin + "-LOCK COMBO REQUIRED · " : "COMBO MULTIPLIERS · ") +
+        (config.minimumConfidence ? config.minimumConfidence + "% LOCK · " : "") +
+        missesAllowed + " MISSES ALLOWED";
     missCounter.textContent = currentLevel === 1
       ? state.misses + " / " + state.missLimit + " MISSES"
       : Math.min(state.misses, missesAllowed) + " / " + missesAllowed + " MISSES ALLOWED";
@@ -639,7 +660,7 @@
     }
     var next = game.next();
     if (next.done) {
-      showFinished(next.state);
+      showFinished(next.won, next.state);
     } else {
       showSample(next.sample, next.state);
     }
@@ -762,6 +783,16 @@
     }
     var unlockNextLevel = won && currentLevel < 3;
     var levelTwoVictory = won && currentLevel === 2;
+    var unmetRequirements = [];
+    if (state.correct < state.correctToWin) {
+      unmetRequirements.push(state.correctToWin + " locks");
+    }
+    if (state.comboToWin > 1 && state.bestStreak < state.comboToWin) {
+      unmetRequirements.push(state.comboToWin + "-lock combo (best: " + state.bestStreak + ")");
+    }
+    if (state.misses >= state.missLimit) {
+      unmetRequirements.push("fewer than " + state.missLimit + " misses");
+    }
     levelResultScreen.className = "level-result-screen " + (won ? "is-win" : "is-loss") +
       (currentLevel === 2 ? " is-level-two" : "");
     levelResultKicker.textContent = won
@@ -776,8 +807,9 @@
     levelResultCopy.textContent = won
       ? "You opened " + state.correct + " of " + state.roundLimit + " elemental locks and earned " +
         state.score + " points."
-      : "You opened " + state.correct + " locks; " + state.correctToWin +
-        " were needed. Your score was " + state.score + " points. Adjust your approach and try again.";
+      : "You opened " + state.correct + " locks with a best streak of " + state.bestStreak +
+        ". Still needed: " + unmetRequirements.join(" and ") + ". Your score was " +
+        state.score + " points. Adjust your approach and try again.";
     levelUnlockNotice.hidden = !unlockNextLevel;
     levelUnlockKicker.textContent = levelTwoVictory ? "ADVANCED LAB UNLOCKED" : "PRESSURE RUN UNLOCKED";
     levelUnlockTitle.textContent = levelTwoVictory
@@ -793,8 +825,8 @@
     (continueLevelButton.hidden ? restartLevelButton : continueLevelButton).focus();
   }
 
-  function showFinished(state) {
-    showLevelResult(state.correct >= state.correctToWin && state.misses < state.missLimit, state);
+  function showFinished(won, state) {
+    showLevelResult(won, state);
   }
 
   function restartLevel() {
@@ -1030,7 +1062,8 @@
       };
     } else {
       analysis = spectroscope.analyze(target, {
-        singleTarget: gameMode === "beginner" && currentLevel !== 3
+        singleTarget: gameMode === "beginner" && currentLevel !== 3,
+        minimumConfidence: LEVEL_CONFIGS[currentLevel].minimumConfidence
       });
     }
     revealResult(game.submit(selected.value, analysis.resolved, {

@@ -302,6 +302,14 @@
         draw();
       },
       analyze: function (element, options) {
+        var minimumConfidence = MATCH_CONFIDENCE_THRESHOLD;
+        if (options && options.minimumConfidence !== undefined) {
+          if (!Number.isInteger(options.minimumConfidence) ||
+              options.minimumConfidence < 1 || options.minimumConfidence > 100) {
+            throw new Error("The minimum match confidence must be an integer from 1 to 100.");
+          }
+          minimumConfidence = options.minimumConfidence;
+        }
         var targetedLines = options && Array.isArray(options.targetLines) ? options.targetLines : null;
         var referenceLines = targetedLines || element && element.lines;
         var observationLines = lines;
@@ -320,7 +328,7 @@
             confidence: 0,
             maxError: null,
             tolerance: Math.max(0.5, 1.8 - settings.slitWidth * 0.065),
-            threshold: MATCH_CONFIDENCE_THRESHOLD,
+            threshold: minimumConfidence,
             resolved: false
           };
         }
@@ -416,10 +424,10 @@
           confidence: confidence,
           maxError: errors.length ? Math.max.apply(Math, errors) : null,
           tolerance: tolerance,
-          threshold: MATCH_CONFIDENCE_THRESHOLD,
+          threshold: minimumConfidence,
           resolved: observed.length === referenceLines.length &&
             matched === referenceLines.length &&
-            confidence >= MATCH_CONFIDENCE_THRESHOLD
+            confidence >= minimumConfidence
         };
       },
       destroy: function () {

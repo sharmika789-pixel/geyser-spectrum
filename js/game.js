@@ -12,6 +12,7 @@
       missLimit: 3,
       correctToWin: 3,
       basePoints: 100,
+      comboToWin: 1,
       elementNames: defaultElementNames
     };
     var activeElements = elements.slice(0, 3);
@@ -22,6 +23,7 @@
       correct: 0,
       misses: 0,
       streak: 0,
+      bestStreak: 0,
       multiplier: 1,
       timeBonus: 0,
       sample: null,
@@ -45,11 +47,16 @@
     function start(nextRules) {
       if (nextRules) {
         var nextElementNames = nextRules.elementNames || rules.elementNames;
+        var nextComboToWin = nextRules.comboToWin === undefined
+          ? rules.comboToWin
+          : nextRules.comboToWin;
         if (!Number.isInteger(nextRules.roundLimit) || nextRules.roundLimit < 1 ||
             !Number.isInteger(nextRules.missLimit) || nextRules.missLimit < 1 ||
             !Number.isInteger(nextRules.correctToWin) || nextRules.correctToWin < 1 ||
             nextRules.correctToWin > nextRules.roundLimit ||
             !Number.isFinite(nextRules.basePoints) || nextRules.basePoints < 1 ||
+            !Number.isInteger(nextComboToWin) || nextComboToWin < 1 ||
+            nextComboToWin > nextRules.roundLimit ||
             !Array.isArray(nextElementNames) || nextElementNames.length === 0 ||
             nextElementNames.some(function (name) {
               return !elements.some(function (element) { return element.name === name; });
@@ -61,6 +68,7 @@
           missLimit: nextRules.missLimit,
           correctToWin: nextRules.correctToWin,
           basePoints: nextRules.basePoints,
+          comboToWin: nextComboToWin,
           elementNames: nextElementNames.slice()
         };
         activeElements = elements.filter(function (element) {
@@ -73,6 +81,7 @@
       state.correct = 0;
       state.misses = 0;
       state.streak = 0;
+      state.bestStreak = 0;
       state.multiplier = 1;
       state.timeBonus = 0;
       state.lastSampleName = null;
@@ -100,6 +109,7 @@
       if (guess === state.sample.name) {
         state.correct += 1;
         state.streak += 1;
+        state.bestStreak = Math.max(state.bestStreak, state.streak);
         var multiplier = Math.min(MAX_SCORE_MULTIPLIER, 1 + Math.floor((state.streak - 1) / 2));
         var award = rules.basePoints * multiplier;
         state.score += award;
@@ -146,7 +156,7 @@
       if (!state.active) {
         return {
           done: true,
-          won: state.correct >= rules.correctToWin && state.misses < rules.missLimit,
+          won: hasMetWinConditions(),
           sample: null,
           state: getState()
         };
@@ -158,13 +168,19 @@
         state.active = false;
         return {
           done: true,
-          won: state.correct >= rules.correctToWin && state.misses < rules.missLimit,
+          won: hasMetWinConditions(),
           sample: null,
           state: getState()
         };
       }
       state.round += 1;
       return { done: false, sample: chooseSample(), state: getState() };
+    }
+
+    function hasMetWinConditions() {
+      return state.correct >= rules.correctToWin &&
+        state.bestStreak >= rules.comboToWin &&
+        state.misses < rules.missLimit;
     }
 
     function getState() {
@@ -177,8 +193,10 @@
         misses: state.misses,
         missLimit: rules.missLimit,
         correctToWin: rules.correctToWin,
+        comboToWin: rules.comboToWin,
         basePoints: rules.basePoints,
         streak: state.streak,
+        bestStreak: state.bestStreak,
         multiplier: state.multiplier,
         timeBonus: state.timeBonus,
         sample: state.sample,
