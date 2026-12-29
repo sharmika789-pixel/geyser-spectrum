@@ -18,9 +18,11 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 
 ## Game
 
-Explore the animated geothermal basin, then choose a mode and identify five unknown Hydrogen, Helium, or Neon samples from their emission lines. Guided Beginner gives 90 seconds per sample, highlights only the strongest absorption target, provides step-by-step hints, and lets you retry guesses without losing time or combo. Field Challenge keeps the full absorption lock and 30-second countdown; missed samples advance automatically and reset the combo. In either mode, consecutive accurate matches build a score multiplier (up to 5×) and award up to 8 bonus seconds for the next sample.
+Explore the animated geothermal basin, then choose a mode and identify five unknown Hydrogen, Helium, or Neon samples from their emission lines. Guided Beginner gives 90 seconds per sample, highlights only the strongest absorption target, provides step-by-step hints, and lets you retry guesses without losing time or combo. Field Challenge keeps the full absorption lock and 30-second countdown; wrong guesses end the sample, while timeouts advance automatically. Misses reset the combo. In either mode, consecutive accurate matches build a score multiplier (up to 5×) and award up to 8 bonus seconds for the next sample.
 
-The session HUD tracks the countdown, score, correct-answer combo, current level, and sample progress.
+Level 1 is complete after five samples with at least three locks opened; three missed samples end the run. Correct locks start at 100 points, with combos multiplying awards. Wins earn a Bronze Field Observer badge, Silver Spectrum Scout at 500 points, or Gold Prism Master at 800 points. Both outcome screens include a full level restart.
+
+The session HUD tracks the countdown, score, correct-answer combo, misses, current level, and sample progress.
 
 Focus the geothermal scene, then use the left/right arrow keys or A/D to walk the field explorer and Space to jump. Vents build pressure, erupt in staggered cycles, and temporarily block the ground route; jump over an active plume or wait for it to cool. Eruption collisions knock the explorer back, flash a hazard effect, and show a brief alert. Click or tap the landscape to walk toward a location; the headlamp follows the pointer.
 

@@ -27,12 +27,22 @@
   var gameModeButtons = document.querySelectorAll("[data-game-mode]");
   var gameModeNote = document.getElementById("game-mode-note");
   var gameModeMeta = document.getElementById("game-mode-meta");
+  var gamePlay = document.getElementById("game-play");
+  var levelResultScreen = document.getElementById("level-result-screen");
+  var levelResultKicker = document.getElementById("level-result-kicker");
+  var levelResultSymbol = document.getElementById("level-result-symbol");
+  var levelResultTitle = document.getElementById("level-result-title");
+  var levelResultCopy = document.getElementById("level-result-copy");
+  var levelReward = document.getElementById("level-reward");
+  var levelRewardName = document.getElementById("level-reward-name");
+  var restartLevelButton = document.getElementById("restart-level-button");
   var hudScore = document.getElementById("hud-score");
   var hudCombo = document.getElementById("hud-combo");
   var hudLevel = document.getElementById("hud-level");
   var comboMultiplier = document.getElementById("combo-multiplier");
   var scorePop = document.getElementById("score-pop");
   var hudTimeBonus = document.getElementById("hud-time-bonus");
+  var missCounter = document.getElementById("miss-counter");
   var progressLabelHud = document.getElementById("hud-progress-label");
   var sessionProgress = document.getElementById("session-progress");
   var sessionProgressBar = document.getElementById("session-progress-bar");
@@ -98,6 +108,7 @@
       gameButton.querySelector("span:first-child").textContent =
         beginner ? "Begin guided practice" : "Begin field session";
     }
+    updateLevelObjectives(game.getState());
     updateModeControls();
   }
 
@@ -218,6 +229,11 @@
     sessionProgressBar.style.width = (completed / state.roundLimit * 100) + "%";
   }
 
+  function updateLevelObjectives(state) {
+    missCounter.textContent = state.misses + " / " + state.missLimit + " MISSES";
+    missCounter.classList.toggle("is-warning", state.misses >= state.missLimit - 1);
+  }
+
   function updateSamplesRemaining(state) {
     var remaining = state.roundLimit - state.round + (state.answered ? 0 : 1);
     progressLabel.textContent = remaining + (remaining === 1 ? " SAMPLE LEFT" : " SAMPLES LEFT");
@@ -287,6 +303,10 @@
     if (result.result !== "timed_out") {
       return;
     }
+    if (result.lost) {
+      showLevelResult(false, result.state);
+      return;
+    }
     answerOptions.disabled = true;
     gameButton.disabled = true;
     gameButton.setAttribute("aria-disabled", "true");
@@ -303,6 +323,7 @@
     playAnimation(document.querySelector(".game-card"), "is-timeout", 650);
     updateScore(result.state);
     updateProgress(result.state);
+    updateLevelObjectives(result.state);
     updateSamplesRemaining(result.state);
     advanceTimeout = window.setTimeout(advanceRound, 1300);
   }
@@ -331,33 +352,91 @@
     gameButton.removeAttribute("aria-disabled");
     updateScore(state);
     updateProgress(state);
+    updateLevelObjectives(state);
     startRoundTimer(bonusSeconds);
   }
 
-  function showFinished(state) {
+  function rewardForScore(score) {
+    if (score >= 800) {
+      return "GOLD · PRISM MASTER";
+    }
+    if (score >= 500) {
+      return "SILVER · SPECTRUM SCOUT";
+    }
+    return "BRONZE · FIELD OBSERVER";
+  }
+
+  function showLevelResult(won, state) {
     stopRoundTimer();
+    window.clearTimeout(advanceTimeout);
+    advanceTimeout = 0;
     sessionFinished = true;
-    sampleName.textContent = "Session complete";
+    nextRoundBonusSeconds = 0;
+    sampleName.textContent = won ? "Level 1 complete" : "Level 1 ended";
     spectroscope.setLines([]);
-    roundLabel.textContent = "COMPLETE";
-    gameDescription.textContent = "You’ve read all five samples. Every line tells a story.";
-    gameFeedback.textContent = "Field session complete — " + state.score + " points earned.";
-    gameFeedback.className = "game-feedback is-correct";
-    progressLabel.textContent = state.streak + " STREAK";
+    roundLabel.textContent = won ? "LEVEL COMPLETE" : "LEVEL LOST";
     answerOptions.disabled = true;
     setLockTarget(null);
     updateScore(state);
     updateProgress(state);
+    updateLevelObjectives(state);
+    progressLabel.textContent = state.correct + " LOCKS OPEN";
     timerValue.textContent = "00:00";
     timerBar.style.width = "0%";
     timerStat.classList.remove("is-low", "is-critical");
-    updateModeControls();
     hudTimeBonus.textContent = "";
     hudTimeBonus.setAttribute("aria-label", "");
     hudTimeBonus.classList.remove("is-active");
     gameButton.querySelector("span:first-child").textContent = "Run it again";
-    gameButton.disabled = false;
-    gameButton.removeAttribute("aria-disabled");
+    gameButton.disabled = true;
+    gamePlay.inert = true;
+    gamePlay.setAttribute("aria-hidden", "true");
+
+    levelResultScreen.className = "level-result-screen " + (won ? "is-win" : "is-loss");
+    levelResultKicker.textContent = won ? "LEVEL 1 COMPLETE" : "LEVEL 1 / FIELD CLOSED";
+    levelResultSymbol.textContent = won ? "✦" : "×";
+    levelResultTitle.textContent = won ? "The spectrum is yours." : "The signal faded.";
+    levelResultCopy.textContent = won
+      ? "You opened " + state.correct + " of 5 elemental locks and earned " + state.score + " points."
+      : "Three samples were missed. You opened " + state.correct + " locks and earned " +
+        state.score + " points. Take a breath, then try again.";
+    levelReward.hidden = !won;
+    levelRewardName.textContent = won ? rewardForScore(state.score) : "";
+    levelResultScreen.hidden = false;
+    updateModeControls();
+    restartLevelButton.focus();
+  }
+
+  function showFinished(state) {
+    showLevelResult(state.correct >= state.correctToWin && state.misses < state.missLimit, state);
+  }
+
+  function restartLevel() {
+    stopRoundTimer();
+    window.clearTimeout(advanceTimeout);
+    advanceTimeout = 0;
+    Object.keys(animationTimers).forEach(function (key) {
+      window.clearTimeout(animationTimers[key]);
+    });
+    animationTimers = {};
+    [scorePop, hudCombo, hudLevel, hudTimeBonus, gameCard, lockIcon].forEach(function (element) {
+      element.classList.remove(
+        "is-visible", "is-celebrating", "is-incrementing", "is-combo",
+        "is-level-up", "is-arriving", "is-open", "is-shaking", "is-timeout"
+      );
+    });
+    scorePop.textContent = "";
+    sessionFinished = false;
+    displayedStreak = 0;
+    displayedLevel = 0;
+    nextRoundBonusSeconds = 0;
+    levelResultScreen.hidden = true;
+    levelResultScreen.classList.remove("is-win", "is-loss");
+    gamePlay.inert = false;
+    gamePlay.removeAttribute("aria-hidden");
+    var sample = game.start();
+    showSample(sample, game.getState());
+    gameButton.focus();
   }
 
   function revealResult(result, analysis) {
@@ -393,9 +472,15 @@
       return;
     }
 
+    if (result.lost) {
+      showLevelResult(false, state);
+      return;
+    }
+
     stopRoundTimer();
     updateScore(state);
     updateProgress(state);
+    updateLevelObjectives(state);
     updateSamplesRemaining(state);
     answerOptions.disabled = true;
     gameButton.disabled = false;
@@ -451,10 +536,7 @@
 
   gameButton.addEventListener("click", function () {
     if (sessionFinished) {
-      sessionFinished = false;
-      nextRoundBonusSeconds = 0;
-      updateScore({ score: 0 });
-      showSample(game.start(), game.getState());
+      restartLevel();
       return;
     }
 
@@ -497,5 +579,6 @@
     }
   });
 
+  restartLevelButton.addEventListener("click", restartLevel);
   updateGameModePresentation();
 })();
