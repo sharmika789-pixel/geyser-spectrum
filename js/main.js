@@ -2,12 +2,13 @@
   "use strict";
 
   var elements = window.SpectrumElements;
-  window.GeothermalWorld.create(document.getElementById("world-canvas"));
+  var geothermalWorld = window.GeothermalWorld.create(document.getElementById("world-canvas"));
   var game = window.SpectrumGame.create(elements, 5);
   var spectroscope = window.Spectroscope.create(document.getElementById("spectrum-canvas"));
   var gameMode = "beginner";
   var BEGINNER_DURATION_SECONDS = 90;
   var CHALLENGE_DURATION_SECONDS = 30;
+  var SPLIT_LANE_DURATION_SECONDS = 60;
   var prismAngle = document.getElementById("prism-angle");
   var prismAngleValue = document.getElementById("prism-angle-value");
   var slitWidth = document.getElementById("slit-width");
@@ -80,15 +81,26 @@
 
   function updateGameModePresentation() {
     var beginner = gameMode === "beginner";
-    ROUND_DURATION_SECONDS = beginner ? BEGINNER_DURATION_SECONDS : CHALLENGE_DURATION_SECONDS;
+    var splitLane = gameMode === "split-lane";
+    ROUND_DURATION_SECONDS = beginner
+      ? BEGINNER_DURATION_SECONDS
+      : splitLane ? SPLIT_LANE_DURATION_SECONDS : CHALLENGE_DURATION_SECONDS;
     gameCard.classList.toggle("is-beginner", beginner);
-    gameModeTitle.textContent = beginner ? "GUIDED BEGINNER" : "FIELD CHALLENGE";
+    gameCard.classList.toggle("is-split-lane", splitLane);
+    geothermalWorld.setEnvironment(splitLane ? "split-lane" : "basin");
+    gameModeTitle.textContent = beginner
+      ? "GUIDED BEGINNER"
+      : splitLane ? "SPLIT-LANE RUN" : "FIELD CHALLENGE";
     gameModeNote.textContent = beginner
       ? "ONE BRIGHT TARGET · 90 SECONDS PER SAMPLE"
-      : "FULL SPECTRUM LOCK · 30 SECONDS PER SAMPLE";
+      : splitLane
+        ? "TWO LANE TARGETS · 60 SECONDS PER SAMPLE"
+        : "FULL SPECTRUM LOCK · 30 SECONDS PER SAMPLE";
     timerLabel.textContent = "TIME / " + ROUND_DURATION_SECONDS + "S";
     timerValue.setAttribute("aria-label", ROUND_DURATION_SECONDS + "-second per-sample countdown");
-    gameModeMeta.textContent = beginner ? "GUIDED · TAKE YOUR TIME" : "CHALLENGE · 30S LIMIT";
+    gameModeMeta.textContent = beginner
+      ? "GUIDED · TAKE YOUR TIME"
+      : splitLane ? "SPLIT LANE · EASY PACE" : "CHALLENGE · 30S LIMIT";
     gameModeButtons.forEach(function (button) {
       var selected = button.getAttribute("data-game-mode") === gameMode;
       button.classList.toggle("is-active", selected);
@@ -101,27 +113,32 @@
     if (!sessionFinished) {
       gameDescription.textContent = beginner
         ? "Practice at your own pace: identify the sample, then align one bright target to open its simple lock."
-        : "Compare the full emission pattern, choose an element, and align every absorption target before time runs out.";
+        : splitLane
+          ? "Follow the twin steam lanes. Identify the sample, then align its two brightest spectral targets."
+          : "Compare the full emission pattern, choose an element, and align every absorption target before time runs out.";
       gameFeedback.textContent = beginner
         ? "Start when you’re ready. There’s no rush."
-        : "Start a 30-second field challenge when you’re ready.";
+        : splitLane
+          ? "A gentler 60-second countdown gives you time to read both lanes."
+          : "Start a 30-second field challenge when you’re ready.";
       gameButton.querySelector("span:first-child").textContent =
-        beginner ? "Begin guided practice" : "Begin field session";
+        beginner ? "Begin guided practice" : splitLane ? "Enter split lanes" : "Begin field session";
     }
     updateLevelObjectives(game.getState());
     updateModeControls();
   }
 
   function displayTargetForMode(element) {
-    if (!element || gameMode !== "beginner" || !Array.isArray(element.absorption) || element.absorption.length === 0) {
+    if (!element || gameMode === "challenge" || !Array.isArray(element.absorption) || element.absorption.length === 0) {
       return element;
     }
-    var strongestTarget = element.absorption.reduce(function (strongest, line) {
-      return line.intensity > strongest.intensity ? line : strongest;
-    });
+    var targetCount = gameMode === "split-lane" ? 2 : 1;
+    var strongestTargets = element.absorption.slice().sort(function (first, second) {
+      return second.intensity - first.intensity;
+    }).slice(0, targetCount);
     return {
       name: element.name,
-      absorption: [strongestTarget]
+      absorption: strongestTargets
     };
   }
 
@@ -140,7 +157,9 @@
       if (selected) {
         lockStatus.textContent = gameMode === "beginner"
           ? "One target active · align it with the brightest emission line."
-          : "Target armed · tune prism angle and slit for a precise match.";
+          : gameMode === "split-lane"
+            ? "Two targets active · align both with their emission peaks."
+            : "Target armed · tune prism angle and slit for a precise match.";
         lockMatch.textContent = "—%";
         lockIcon.textContent = "◇";
         lockIcon.className = "lock-readout-icon";
@@ -157,7 +176,9 @@
     lockStatus.textContent = element
       ? gameMode === "beginner"
         ? "SINGLE TARGET · ALIGN WITH THE BRIGHTEST LINE."
-        : element.name.toUpperCase() + " TARGET · " + element.absorption.length + " ABSORPTION MARKERS"
+        : gameMode === "split-lane"
+          ? "TWO LANE TARGETS · ALIGN BOTH SPECTRAL MARKERS."
+          : element.name.toUpperCase() + " TARGET · " + element.absorption.length + " ABSORPTION MARKERS"
       : "Select an element to reveal its absorption targets.";
   }
 
@@ -257,6 +278,9 @@
     timerBar.style.width = (remaining / (activeRoundDurationSeconds * 1000) * 100) + "%";
     if (gameMode === "beginner") {
       timerStat.classList.remove("is-low", "is-critical");
+    } else if (gameMode === "split-lane") {
+      timerStat.classList.toggle("is-low", seconds <= 20 && seconds > 10);
+      timerStat.classList.toggle("is-critical", seconds <= 10);
     } else {
       timerStat.classList.toggle("is-low", seconds <= 10 && seconds > 5);
       timerStat.classList.toggle("is-critical", seconds <= 5);
@@ -339,10 +363,14 @@
     roundLabel.textContent = "ROUND " + String(state.round).padStart(2, "0") + " / " + String(state.roundLimit).padStart(2, "0");
     gameDescription.textContent = gameMode === "beginner"
       ? "Step 1: compare the brightest emission line with the element choices. Then align the single target."
-      : "Choose an element to reveal its absorption targets. Align them with the emission peaks to open the lock.";
+      : gameMode === "split-lane"
+        ? "Choose the element, then line up its two brightest targets with the matching spectral peaks."
+        : "Choose an element to reveal its absorption targets. Align them with the emission peaks to open the lock.";
     gameFeedback.textContent = gameMode === "beginner"
       ? "Take your time. The brightest line is your first clue."
-      : "Compare the line positions, then make your call.";
+      : gameMode === "split-lane"
+        ? "Watch the steam drift between lanes as you compare both target markers."
+        : "Compare the line positions, then make your call.";
     gameFeedback.className = "game-feedback";
     updateSamplesRemaining(state);
     answerOptions.disabled = false;
@@ -452,6 +480,17 @@
         lockIcon.className = "lock-readout-icon is-misaligned";
         return;
       }
+      if (gameMode === "split-lane") {
+        gameFeedback.textContent = "Correct element, but both lane targets must align — " +
+          analysis.matched + " of " + analysis.expected + " match at " + analysis.confidence +
+          "% confidence. Tune the prism or narrow the slit.";
+        gameFeedback.className = "game-feedback is-incorrect";
+        lockStatus.textContent = "TWIN TARGETS MISALIGNED · " + analysis.matched + "/" +
+          analysis.expected + " · NEED " + analysis.threshold + "%+";
+        lockIcon.textContent = "◈";
+        lockIcon.className = "lock-readout-icon is-misaligned";
+        return;
+      }
       gameFeedback.textContent = "Correct element, but the lock is not aligned yet — " +
         analysis.matched + " of " + analysis.expected + " target lines match at " + analysis.confidence +
         "% confidence; at least " + analysis.threshold + "% is needed. Retune the prism or narrow the slit.";
@@ -499,6 +538,8 @@
       lockStatus.textContent = "ELEMENT LOCK OPEN · " + analysis.matched + "/" + analysis.expected + " LINES ALIGNED";
       if (gameMode === "beginner") {
         lockStatus.textContent = "SINGLE-TARGET LOCK OPEN · 1/1 LINE ALIGNED";
+      } else if (gameMode === "split-lane") {
+        lockStatus.textContent = "TWIN-LANE LOCK OPEN · 2/2 TARGETS ALIGNED";
       }
       lockIcon.textContent = "◆";
       lockIcon.className = "lock-readout-icon is-open";
@@ -509,6 +550,9 @@
         gameFeedback.textContent = "Correct — you aligned " + state.sample.name + "'s strongest line at " +
           Math.round(strongestLine.wavelength) + " nm. +" + result.award + " points at " +
           result.multiplier + "×." + streakMessage + bonusMessage;
+      } else if (gameMode === "split-lane") {
+        gameFeedback.textContent = "Correct — both spectral targets aligned. +" + result.award +
+          " points at " + result.multiplier + "×." + streakMessage + bonusMessage;
       } else {
         gameFeedback.textContent = "Correct — " + state.sample.name + " at " +
           state.sample.lines.map(function (line) { return Math.round(line.wavelength); }).join(", ") +
@@ -561,7 +605,10 @@
     }
 
     var target = elements.find(function (element) { return element.name === selected.value; });
-    var analysis = spectroscope.analyze(target, { singleTarget: gameMode === "beginner" });
+    var analysis = spectroscope.analyze(target, {
+      singleTarget: gameMode === "beginner",
+      targetCount: gameMode === "split-lane" ? 2 : undefined
+    });
     revealResult(game.submit(selected.value, analysis.resolved, {
       allowRetry: gameMode === "beginner"
     }), analysis);

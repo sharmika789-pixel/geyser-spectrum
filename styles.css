@@ -548,21 +548,24 @@ h1 span { color: #f0a16d; }
 .game-topline, .game-description, .game-meta, .round-label { color: #b3bcb0; }
 .round-label { color: #e7af7e; }
 .game-play { display: flex; min-width: 0; flex: 1; flex-direction: column; }
-.game-mode-picker { display: flex; gap: 6px; margin-top: 10px; }
+.game-mode-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 10px; }
 .game-mode-button {
-  min-height: 27px;
-  padding: 0 9px;
+  min-height: 30px;
+  padding: 3px 4px;
   border: 1px solid rgba(216, 228, 208, .17);
   border-radius: 3px;
   background: rgba(5, 10, 9, .24);
   color: #bac4b7;
-  font: 7px var(--mono);
+  font: 6px/1.3 var(--mono);
   letter-spacing: .35px;
+  white-space: normal;
+  text-align: center;
   cursor: pointer;
 }
 .game-mode-button:hover { border-color: rgba(186, 215, 168, .55); color: #f0efe4; }
 .game-mode-button.is-active { border-color: rgba(179, 212, 157, .55); background: rgba(156, 195, 140, .16); color: #d8e8c8; }
-.game-mode-button:last-child.is-active { border-color: rgba(232, 187, 139, .48); background: rgba(232, 174, 119, .13); color: #f2cfaa; }
+.game-mode-button[data-game-mode="challenge"].is-active { border-color: rgba(232, 187, 139, .48); background: rgba(232, 174, 119, .13); color: #f2cfaa; }
+.game-mode-button[data-game-mode="split-lane"].is-active { border-color: rgba(120, 218, 204, .5); background: rgba(93, 186, 174, .13); color: #bfe9dc; }
 .game-mode-button:focus-visible { outline: 2px solid #c1dda8; outline-offset: 2px; }
 .game-mode-button:disabled { cursor: not-allowed; }
 .game-mode-note { margin: 7px 0 0; color: #a9bda7; font: 7px var(--mono); letter-spacing: .45px; }
@@ -599,6 +602,18 @@ h1 span { color: #f0a16d; }
 .game-card.is-beginner .primary-button:focus-visible { outline-color: #c8dfb0; }
 .game-card.is-beginner.is-shaking,
 .game-card.is-beginner.is-timeout { animation: none; }
+.game-card.is-split-lane {
+  border-color: rgba(107, 198, 188, .25);
+  background:
+    linear-gradient(90deg, rgba(77, 178, 171, .07) 0 49.5%, transparent 49.5% 50.5%, rgba(226, 161, 105, .06) 50.5% 100%),
+    radial-gradient(ellipse at 100% 0%, rgba(111, 205, 193, .13), transparent 48%),
+    linear-gradient(155deg, #1b2821, #121b17);
+}
+.game-card.is-split-lane .round-label { color: #9ddbd0; }
+.game-card.is-split-lane .timer-stat.is-low .hud-value { color: #e5c495; }
+.game-card.is-split-lane .timer-stat.is-critical .hud-value { color: #eab18a; animation: none; }
+.game-card.is-split-lane .timer-stat.is-low .hud-meter > span,
+.game-card.is-split-lane .timer-stat.is-critical .hud-meter > span { background: linear-gradient(90deg, #79c7b8, #e4c18b); }
 .level-result-screen {
   position: absolute;
   z-index: 4;

@@ -25,6 +25,7 @@
     var pixelRatio = 1;
     var randomSeed = 78131;
     var player = null;
+    var environment = "basin";
     var keys = { left: false, right: false };
     var jumpQueued = false;
     var pointer = { x: 0, y: 0, active: false };
@@ -362,6 +363,62 @@
         context.lineTo(left + rock.size * 0.42, top + rock.height * 0.13);
         context.lineTo(left + rock.size * 0.81, top + rock.height * 0.36);
         context.stroke();
+      });
+    }
+
+    function drawSplitLanes(elapsed) {
+      [0.075, 0.025].forEach(function (heightOffset, laneIndex) {
+        var direction = laneIndex === 0 ? 1 : -1;
+        context.save();
+        context.lineCap = "round";
+        context.lineJoin = "round";
+        context.beginPath();
+        for (var point = 0; point <= 20; point += 1) {
+          var x = width * (0.035 + point / 20 * 0.93);
+          var y = surfaceAt(x) - height * heightOffset;
+          if (point === 0) {
+            context.moveTo(x, y);
+          } else {
+            context.lineTo(x, y);
+          }
+        }
+        context.strokeStyle = laneIndex === 0
+          ? "rgba(109, 221, 208, 0.24)"
+          : "rgba(245, 182, 119, 0.2)";
+        context.shadowColor = laneIndex === 0 ? "#67d7cd" : "#f0a86f";
+        context.shadowBlur = 9;
+        context.lineWidth = Math.max(2, height * 0.006);
+        context.stroke();
+        context.setLineDash([4, 7]);
+        context.shadowBlur = 0;
+        context.strokeStyle = "rgba(230, 234, 214, 0.32)";
+        context.lineWidth = 1;
+        context.stroke();
+        context.setLineDash([]);
+
+        for (var puff = 0; puff < 5; puff += 1) {
+          var progress = (elapsed * 0.000045 + puff / 5) % 1;
+          var position = direction > 0 ? progress : 1 - progress;
+          var puffX = width * (0.05 + position * 0.9);
+          var puffY = surfaceAt(puffX) - height * (heightOffset + 0.035) -
+            Math.sin(progress * Math.PI * 2 + puff) * height * 0.012;
+          var radius = width * (0.008 + (puff % 3) * 0.002);
+          var steam = context.createRadialGradient(puffX, puffY, 0, puffX, puffY, radius);
+          steam.addColorStop(0, "rgba(225, 248, 236, 0.42)");
+          steam.addColorStop(0.5, "rgba(183, 224, 215, 0.2)");
+          steam.addColorStop(1, "rgba(183, 224, 215, 0)");
+          context.fillStyle = steam;
+          context.beginPath();
+          context.ellipse(puffX, puffY, radius, radius * 0.58, 0, 0, Math.PI * 2);
+          context.fill();
+        }
+
+        context.fillStyle = laneIndex === 0 ? "#a2e3d8" : "#ecc093";
+        context.font = "7px monospace";
+        context.textAlign = "right";
+        context.fillText("LANE 0" + (laneIndex + 1), width * 0.96, surfaceAt(width * 0.96) -
+          height * (heightOffset + 0.012));
+        context.restore();
       });
     }
 
@@ -882,6 +939,10 @@
         [0.67, 0.72], [0.81, 0.77], [0.93, 0.73], [1, 0.76], [1, 1], [0, 1]
       ], ground);
 
+      if (environment === "split-lane") {
+        drawSplitLanes(elapsed);
+      }
+
       for (var fissure = 0; fissure < 6; fissure += 1) {
         var fissureX = width * (0.08 + fissure * 0.16);
         context.save();
@@ -982,6 +1043,14 @@
     updateAnimation();
 
     return Object.freeze({
+      setEnvironment: function (nextEnvironment) {
+        environment = nextEnvironment === "split-lane" ? "split-lane" : "basin";
+        if (reducedMotion) {
+          draw(performance.now());
+        } else {
+          updateAnimation();
+        }
+      },
       destroy: function () {
         running = false;
         window.cancelAnimationFrame(frameId);

@@ -289,11 +289,18 @@
         var referenceLines = element && element.lines;
         var observationLines = lines;
         var singleTarget = !!(options && options.singleTarget);
+        var targetCount = options && typeof options.targetCount === "number"
+          ? Math.max(1, Math.floor(options.targetCount))
+          : null;
         if (singleTarget && Array.isArray(referenceLines) && referenceLines.length > 0) {
           var strongestReference = referenceLines.reduce(function (strongest, line) {
             return line.intensity > strongest.intensity ? line : strongest;
           });
           referenceLines = [strongestReference];
+        } else if (targetCount !== null && Array.isArray(referenceLines)) {
+          referenceLines = referenceLines.slice().sort(function (first, second) {
+            return second.intensity - first.intensity;
+          }).slice(0, targetCount);
         }
         if (!Array.isArray(referenceLines) || referenceLines.length === 0 || observationLines.length === 0) {
           return {
@@ -336,6 +343,12 @@
           observed = [observed.reduce(function (strongest, line) {
             return line.intensity > strongest.intensity ? line : strongest;
           })];
+        } else if (targetCount !== null) {
+          observed = observed.slice().sort(function (first, second) {
+            return second.intensity - first.intensity;
+          }).slice(0, targetCount).sort(function (first, second) {
+            return first.wavelength - second.wavelength;
+          });
         }
 
         var referenceAssignments = [];
