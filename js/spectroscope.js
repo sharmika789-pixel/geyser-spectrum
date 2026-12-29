@@ -48,6 +48,7 @@
     }
 
     var lines = [];
+    var settings = { prismAngle: 48, slitWidth: 7, mode: "bands" };
     var resizeObserver;
 
     function draw() {
@@ -74,17 +75,38 @@
       context.fillStyle = backdrop;
       context.fillRect(0, 0, width, height);
 
+      var centerWavelength = (MIN_WAVELENGTH + MAX_WAVELENGTH) / 2;
+      var plotCenter = (plot.left + plot.right) / 2;
+      var dispersion = 0.75 + (settings.prismAngle - 20) / 50 * 0.45;
+      var spread = (plot.right - plot.left) * dispersion;
       var xFor = function (wavelength) {
-        return plot.left + (wavelength - MIN_WAVELENGTH) /
-          (MAX_WAVELENGTH - MIN_WAVELENGTH) * (plot.right - plot.left);
+        return plotCenter + (wavelength - centerWavelength) /
+          (MAX_WAVELENGTH - MIN_WAVELENGTH) * spread;
       };
+
+      var bandGradient = context.createLinearGradient(plotCenter - spread / 2, 0, plotCenter + spread / 2, 0);
+      [380, 410, 440, 460, 490, 510, 530, 580, 600, 645, 680, 700].forEach(function (wavelength) {
+        bandGradient.addColorStop((wavelength - MIN_WAVELENGTH) / (MAX_WAVELENGTH - MIN_WAVELENGTH), wavelengthColor(wavelength));
+      });
+      var bandCenter = plot.top + (plot.bottom - plot.top) * 0.68;
+      var bandHeight = Math.max(8, settings.slitWidth * 4 * scale);
+      context.save();
+      context.beginPath();
+      context.rect(plot.left, plot.top, plot.right - plot.left, plot.bottom - plot.top);
+      context.clip();
+      context.globalAlpha = settings.mode === "bands" ? 0.76 : 0.12;
+      context.shadowColor = "rgba(207, 186, 255, 0.65)";
+      context.shadowBlur = Math.max(3, settings.slitWidth * 1.5 * scale);
+      context.fillStyle = bandGradient;
+      context.fillRect(plotCenter - spread / 2, bandCenter - bandHeight / 2, spread, bandHeight);
+      context.restore();
 
       var labelSpacing = Math.max(34, 38 * scale);
       var labeledLines = lines.slice().sort(function (first, second) {
         return second.intensity - first.intensity;
       }).reduce(function (accepted, line) {
         var x = xFor(line.wavelength);
-        if (accepted.every(function (other) {
+        if (x > plot.left + labelSpacing / 2 && x < plot.right - labelSpacing / 2 && accepted.every(function (other) {
           return Math.abs(x - xFor(other.wavelength)) >= labelSpacing;
         })) {
           accepted.push(line);
@@ -97,6 +119,9 @@
 
       TICKS.forEach(function (wavelength) {
         var x = xFor(wavelength);
+        if (x < plot.left || x > plot.right) {
+          return;
+        }
         context.beginPath();
         context.moveTo(x, plot.top);
         context.lineTo(x, plot.bottom);
@@ -121,10 +146,10 @@
 
         context.save();
         context.shadowColor = color;
-        context.shadowBlur = 10 * scale;
+        context.shadowBlur = (7 + settings.slitWidth * 1.1) * scale;
         context.strokeStyle = color;
         context.globalAlpha = 0.72 + intensity * 0.28;
-        context.lineWidth = Math.max(1.5, 2 * scale);
+        context.lineWidth = Math.max(1.5 * scale, settings.slitWidth * scale * dispersion * 0.7);
         context.beginPath();
         context.moveTo(x, center);
         context.lineTo(x, center - lineHeight);
@@ -145,7 +170,7 @@
         context.fillStyle = "#81928a";
         context.textAlign = "center";
         context.font = Math.max(9, 10 * scale) + "px 'DM Sans', sans-serif";
-        context.fillText("Begin a field session to reveal the emission lines", width / 2, (plot.top + plot.bottom) / 2);
+        context.fillText("Adjust the prism or begin a field session", width / 2, plot.top + (plot.bottom - plot.top) * 0.36);
       }
       context.restore();
     }
@@ -162,6 +187,18 @@
     return {
       setLines: function (nextLines) {
         lines = Array.isArray(nextLines) ? nextLines.slice() : [];
+        draw();
+      },
+      setSettings: function (nextSettings) {
+        if (typeof nextSettings.prismAngle === "number") {
+          settings.prismAngle = Math.max(20, Math.min(70, nextSettings.prismAngle));
+        }
+        if (typeof nextSettings.slitWidth === "number") {
+          settings.slitWidth = Math.max(2, Math.min(16, nextSettings.slitWidth));
+        }
+        if (nextSettings.mode === "lines" || nextSettings.mode === "bands") {
+          settings.mode = nextSettings.mode;
+        }
         draw();
       },
       destroy: function () {

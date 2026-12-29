@@ -70,7 +70,27 @@
               <canvas id="spectrum-canvas" role="img" aria-label="Emission spectrum graph showing sample wavelengths from 380 to 700 nanometers">
                 Your browser does not support the canvas element.
               </canvas>
-              <div class="spectrum-legend"><span><i class="legend-mark"></i> OBSERVED EMISSION LINE</span><span>WAVELENGTH <b>→</b></span></div>
+              <div class="spectrum-legend"><span><i class="legend-mark"></i> EMISSION LINES <i class="band-legend-mark"></i> SPECTRAL BAND</span><span>WAVELENGTH <b>→</b></span></div>
+            </div>
+
+            <div class="prism-controls" aria-label="Adjustable spectroscope controls">
+              <div class="prism-controls-heading">
+                <div><span class="sample-label">PRISM LAB</span><strong>Shape the spectrum</strong></div>
+                <div class="spectrum-modes" role="group" aria-label="Spectrum display mode">
+                  <button class="spectrum-mode-button" type="button" data-spectrum-mode="lines" aria-pressed="false">LINES</button>
+                  <button class="spectrum-mode-button is-active" type="button" data-spectrum-mode="bands" aria-pressed="true">RAINBOW</button>
+                </div>
+              </div>
+              <div class="spectrum-adjustments">
+                <label class="spectrum-adjustment" for="prism-angle">
+                  <span class="adjustment-label">PRISM ANGLE <output id="prism-angle-value" for="prism-angle">48°</output></span>
+                  <input id="prism-angle" type="range" min="20" max="70" value="48" step="1">
+                </label>
+                <label class="spectrum-adjustment" for="slit-width">
+                  <span class="adjustment-label">SLIT WIDTH <output id="slit-width-value" for="slit-width">7 PX</output></span>
+                  <input id="slit-width" type="range" min="2" max="16" value="7" step="1">
+                </label>
+              </div>
             </div>
 
             <div class="instrument-footer">

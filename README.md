@@ -12,7 +12,7 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 - `styles.css` — responsive layout, components, and visual system
 - `js/geothermal-world.js` — animated volcanic landscape, geysers, steam, lava, and lightning
 - `js/elements.js` — reference emission-line data
-- `js/spectroscope.js` — responsive Canvas 2D spectrum renderer
+- `js/spectroscope.js` — responsive Canvas 2D spectrum renderer with adjustable prism dispersion and slit width
 - `js/game.js` — standalone game state and scoring
 - `js/main.js` — connects game state, interface, and instrument
 
@@ -21,3 +21,5 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 Explore the animated geothermal basin, then start a field session and identify five unknown Hydrogen, Helium, or Neon samples from their emission lines. Correct answers earn points, with a streak bonus for consecutive correct identifications.
 
 Focus the geothermal scene, then use the left/right arrow keys or A/D to walk the field explorer and Space to jump over rocks and hot vents. Click or tap the landscape to walk toward a location; the headlamp follows the pointer.
+
+Use the spectroscope controls to switch between emission lines and a full rainbow band, then adjust prism angle and slit width to reshape the spectrum.

@@ -5,6 +5,11 @@
   window.GeothermalWorld.create(document.getElementById("world-canvas"));
   var game = window.SpectrumGame.create(elements, 5);
   var spectroscope = window.Spectroscope.create(document.getElementById("spectrum-canvas"));
+  var prismAngle = document.getElementById("prism-angle");
+  var prismAngleValue = document.getElementById("prism-angle-value");
+  var slitWidth = document.getElementById("slit-width");
+  var slitWidthValue = document.getElementById("slit-width-value");
+  var spectrumModeButtons = document.querySelectorAll("[data-spectrum-mode]");
   var answerOptions = document.getElementById("answer-options");
   var gameButton = document.getElementById("game-button");
   var gameDescription = document.getElementById("game-description");
@@ -14,6 +19,29 @@
   var sampleName = document.getElementById("sample-name");
   var scoreDisplay = document.getElementById("session-score");
   var sessionFinished = false;
+
+  function updatePrismSettings() {
+    var angle = Number(prismAngle.value);
+    var width = Number(slitWidth.value);
+    prismAngleValue.value = angle + "°";
+    prismAngleValue.textContent = angle + "°";
+    slitWidthValue.value = width + " PX";
+    slitWidthValue.textContent = width + " PX";
+    spectroscope.setSettings({ prismAngle: angle, slitWidth: width });
+  }
+
+  prismAngle.addEventListener("input", updatePrismSettings);
+  slitWidth.addEventListener("input", updatePrismSettings);
+  spectrumModeButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      spectrumModeButtons.forEach(function (modeButton) {
+        var selected = modeButton === button;
+        modeButton.classList.toggle("is-active", selected);
+        modeButton.setAttribute("aria-pressed", String(selected));
+      });
+      spectroscope.setSettings({ mode: button.getAttribute("data-spectrum-mode") });
+    });
+  });
 
   function updateScore(state) {
     scoreDisplay.textContent = String(state.score).padStart(2, "0") + " PTS";
