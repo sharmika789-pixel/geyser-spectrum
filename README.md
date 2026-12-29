@@ -10,7 +10,7 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 
 - `index.html` — semantic page structure and accessible controls
 - `styles.css` — responsive layout, components, and visual system
-- `js/geothermal-world.js` — animated volcanic landscape, geysers, steam, lava, and lightning
+- `js/geothermal-world.js` — animated volcanic landscape with giant geysers, glowing magma, drifting embers, steam, and lightning
 - `js/elements.js` — reference emission-line data
 - `js/spectroscope.js` — responsive Canvas 2D spectrum renderer with adjustable prism dispersion and slit width
 - `js/game.js` — standalone game state and scoring

@@ -19,6 +19,7 @@
     var lightningAt = -1000;
     var nextLightning = 4300;
     var stars = [];
+    var embers = [];
     var rocks = [];
     var width = 1;
     var height = 1;
@@ -87,6 +88,20 @@
           y: random() * height * 0.57,
           radius: random() * 1.05 + 0.25,
           phase: random() * Math.PI * 2
+        });
+      }
+
+      embers = [];
+      for (var emberIndex = 0; emberIndex < Math.min(48, Math.floor(width / 18)); emberIndex += 1) {
+        var emberSeed = emberIndex + 1;
+        embers.push({
+          x: randomValue(emberSeed, 1.2) * width,
+          offset: randomValue(emberSeed, 2.4) * height,
+          radius: randomValue(emberSeed, 3.6) * 1.7 + 0.7,
+          speed: randomValue(emberSeed, 4.8) * 0.035 + 0.018,
+          drift: randomValue(emberSeed, 6) * width * 0.018 + 3,
+          phase: randomValue(emberSeed, 7.2) * Math.PI * 2,
+          heat: randomValue(emberSeed, 8.4)
         });
       }
 
@@ -160,6 +175,73 @@
       polygon(points, mountain);
     }
 
+    function drawMagmaFlow(points, elapsed, phase) {
+      var pulse = reducedMotion
+        ? 0.85
+        : 0.68 + Math.sin(elapsed * 0.004 + phase) * 0.2 + Math.sin(elapsed * 0.011 + phase) * 0.12;
+      context.save();
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.beginPath();
+      points.forEach(function (point, index) {
+        if (index === 0) {
+          context.moveTo(width * point[0], height * point[1]);
+        } else {
+          context.lineTo(width * point[0], height * point[1]);
+        }
+      });
+      context.globalAlpha = pulse;
+      context.strokeStyle = "#ff4c22";
+      context.shadowColor = "#ff431c";
+      context.shadowBlur = width * 0.045;
+      context.lineWidth = Math.max(12, width * 0.02);
+      context.stroke();
+      context.shadowBlur = width * 0.018;
+      context.strokeStyle = "#ff8a38";
+      context.lineWidth = Math.max(5, width * 0.008);
+      context.stroke();
+      context.shadowBlur = width * 0.006;
+      context.strokeStyle = "#ffe49a";
+      context.lineWidth = Math.max(1.5, width * 0.0022);
+      context.stroke();
+
+      if (!reducedMotion && points.length > 1) {
+        var progress = (elapsed * 0.00011 + phase * 0.17) % 1;
+        var segmentPosition = progress * (points.length - 1);
+        var segmentIndex = Math.min(points.length - 2, Math.floor(segmentPosition));
+        var segmentProgress = segmentPosition - segmentIndex;
+        var firstPoint = points[segmentIndex];
+        var secondPoint = points[segmentIndex + 1];
+        var emberX = width * (firstPoint[0] + (secondPoint[0] - firstPoint[0]) * segmentProgress);
+        var emberY = height * (firstPoint[1] + (secondPoint[1] - firstPoint[1]) * segmentProgress);
+        context.globalAlpha = 0.9;
+        context.fillStyle = "#fff0b2";
+        context.shadowColor = "#ff5a22";
+        context.shadowBlur = width * 0.025;
+        context.beginPath();
+        context.arc(emberX, emberY, Math.max(2, width * 0.003), 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+    }
+
+    function drawEmbers(elapsed) {
+      embers.forEach(function (ember) {
+        var emberY = height - ((ember.offset + elapsed * ember.speed) % (height + 12));
+        var emberX = ember.x + Math.sin(elapsed * 0.0014 + ember.phase) * ember.drift;
+        var shimmer = reducedMotion ? 0.7 : 0.45 + (Math.sin(elapsed * 0.006 + ember.phase) + 1) * 0.22;
+        context.save();
+        context.globalAlpha = shimmer;
+        context.fillStyle = ember.heat > 0.76 ? "#ffd98c" : "#ff7740";
+        context.shadowColor = ember.heat > 0.76 ? "#ffe5a0" : "#ff5128";
+        context.shadowBlur = ember.radius * 5;
+        context.beginPath();
+        context.arc(emberX, emberY, ember.radius, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+      });
+    }
+
     function drawLightning(intensity) {
       if (intensity <= 0) {
         return;
@@ -221,12 +303,13 @@
       var intensity = state.intensity;
       var sourceX = width * vent.position;
       var ground = surfaceAt(sourceX);
-      var plumeHeight = height * (0.14 + 0.28 * intensity);
+      var plumeHeight = height * (0.16 + 0.48 * intensity);
       var pulse = 0.72 + Math.sin(elapsed * 0.003 + vent.offset * 9) * 0.18;
 
       var pool = context.createRadialGradient(sourceX, ground, 1, sourceX, ground, width * 0.09);
-      pool.addColorStop(0, "rgba(191, 255, 237, " + (0.28 + intensity * 0.34) + ")");
-      pool.addColorStop(0.15, "rgba(89, 214, 192, " + (0.12 + intensity * 0.2) + ")");
+      pool.addColorStop(0, "rgba(255, 226, 156, " + (0.2 + intensity * 0.38) + ")");
+      pool.addColorStop(0.12, "rgba(255, 102, 47, " + (0.16 + intensity * 0.26) + ")");
+      pool.addColorStop(0.36, "rgba(82, 206, 184, " + (0.08 + intensity * 0.12) + ")");
       pool.addColorStop(1, "rgba(67, 180, 166, 0)");
       context.fillStyle = pool;
       context.beginPath();
@@ -272,13 +355,13 @@
 
       context.save();
       context.globalAlpha = 0.09 + intensity * 0.27;
-      for (var puff = 0; puff < 11; puff += 1) {
-        var age = (elapsed * 0.00006 + puff / 11 + vent.offset) % 1;
+      for (var puff = 0; puff < 13; puff += 1) {
+        var age = (elapsed * 0.00006 + puff / 13 + vent.offset) % 1;
         var drift = Math.sin(elapsed * 0.00042 + puff * 2 + vent.offset * 8);
-        var puffX = sourceX + drift * width * (0.014 + age * 0.018);
-        var puffY = ground - height * (0.035 + age * (0.11 + intensity * 0.31));
-        var radiusX = width * (0.009 + age * 0.014);
-        var radiusY = height * (0.014 + age * 0.025);
+        var puffX = sourceX + drift * width * (0.018 + age * 0.026);
+        var puffY = ground - height * (0.04 + age * (0.14 + intensity * 0.35));
+        var radiusX = width * (0.012 + age * 0.022);
+        var radiusY = height * (0.018 + age * 0.034);
         var puffGradient = context.createRadialGradient(puffX, puffY, 0, puffX, puffY, radiusX);
         puffGradient.addColorStop(0, "rgba(218, 246, 237, 0.76)");
         puffGradient.addColorStop(0.58, "rgba(185, 225, 217, 0.24)");
@@ -292,31 +375,51 @@
 
       if (intensity > 0.06) {
         var tip = ground - plumeHeight;
-        var sway = Math.sin(elapsed * 0.002 + vent.offset * 7) * width * 0.009;
+        var sway = Math.sin(elapsed * 0.002 + vent.offset * 7) * width * 0.018;
+        var plumeWidth = width * (0.018 + intensity * 0.038);
+        var plumeGlow = context.createLinearGradient(sourceX, tip, sourceX, ground);
+        plumeGlow.addColorStop(0, "rgba(224, 246, 237, 0.04)");
+        plumeGlow.addColorStop(0.34, "rgba(202, 241, 232, 0.16)");
+        plumeGlow.addColorStop(1, "rgba(126, 222, 211, 0.28)");
         context.save();
-        context.globalAlpha = Math.min(0.94, intensity * 1.2);
+        context.globalAlpha = Math.min(0.76, intensity * 0.82);
+        context.fillStyle = plumeGlow;
+        context.beginPath();
+        context.moveTo(sourceX - plumeWidth * 0.35, ground - height * 0.025);
+        context.bezierCurveTo(
+          sourceX - plumeWidth * 0.9, ground - plumeHeight * 0.38,
+          sourceX + sway - plumeWidth * 1.2, tip + plumeHeight * 0.24,
+          sourceX + sway * 0.34 - plumeWidth * 0.72, tip
+        );
+        context.bezierCurveTo(
+          sourceX + sway * 0.34 + plumeWidth * 0.78, tip + height * 0.025,
+          sourceX - sway + plumeWidth * 1.05, ground - plumeHeight * 0.42,
+          sourceX + plumeWidth * 0.4, ground - height * 0.025
+        );
+        context.closePath();
+        context.fill();
         context.lineCap = "round";
-        context.shadowColor = "#8de9dd";
-        context.shadowBlur = 20 * intensity;
-        context.strokeStyle = "rgba(120, 222, 216, 0.42)";
-        context.lineWidth = Math.max(5, width * 0.009);
+        context.shadowColor = "#f4fff1";
+        context.shadowBlur = 27 * intensity;
+        context.strokeStyle = "rgba(191, 246, 235, 0.38)";
+        context.lineWidth = Math.max(10, width * (0.014 + intensity * 0.016));
         context.beginPath();
         context.moveTo(sourceX, ground - height * 0.027);
         context.bezierCurveTo(sourceX + sway, ground - plumeHeight * 0.39, sourceX - sway, ground - plumeHeight * 0.76, sourceX + sway * 0.34, tip);
         context.stroke();
-        context.strokeStyle = "rgba(224, 255, 246, 0.86)";
-        context.lineWidth = Math.max(1.4, width * 0.002);
+        context.strokeStyle = "rgba(239, 255, 247, 0.88)";
+        context.lineWidth = Math.max(2, width * 0.003);
         context.beginPath();
         context.moveTo(sourceX, ground - height * 0.031);
         context.bezierCurveTo(sourceX + sway, ground - plumeHeight * 0.42, sourceX - sway, ground - plumeHeight * 0.75, sourceX + sway * 0.34, tip);
         context.stroke();
         context.restore();
 
-        for (var spray = 0; spray < 13; spray += 1) {
-          var sprayAge = (state.phase * 2.1 + spray / 13) % 1;
-          var sprayX = sourceX + (randomValue(spray, vent.offset) - 0.5) * width * 0.055 * intensity;
-          var sprayY = tip + plumeHeight * sprayAge * 0.73;
-          context.fillStyle = "rgba(187, 251, 239, " + (intensity * (1 - sprayAge) * 0.65) + ")";
+        for (var spray = 0; spray < 18; spray += 1) {
+          var sprayAge = (state.phase * 2.1 + spray / 18) % 1;
+          var sprayX = sourceX + (randomValue(spray, vent.offset) - 0.5) * width * 0.09 * intensity;
+          var sprayY = tip + plumeHeight * sprayAge * 0.68;
+          context.fillStyle = "rgba(255, 226, 177, " + (intensity * (1 - sprayAge) * 0.68) + ")";
           context.beginPath();
           context.arc(sprayX, sprayY, (1 + (spray % 3)) * pulse, 0, Math.PI * 2);
           context.fill();
@@ -819,23 +922,23 @@
       context.clearRect(0, 0, width, height);
 
       var sky = context.createLinearGradient(0, 0, 0, height);
-      sky.addColorStop(0, "#08121a");
-      sky.addColorStop(0.4, "#132226");
-      sky.addColorStop(0.73, "#573c34");
-      sky.addColorStop(1, "#13201d");
+      sky.addColorStop(0, "#050811");
+      sky.addColorStop(0.39, "#11151a");
+      sky.addColorStop(0.72, "#351d19");
+      sky.addColorStop(1, "#100f11");
       context.fillStyle = sky;
       context.fillRect(0, 0, width, height);
 
-      var horizonGlow = context.createRadialGradient(width * 0.79, height * 0.68, 0, width * 0.79, height * 0.68, width * 0.52);
-      horizonGlow.addColorStop(0, "rgba(238, 130, 71, 0.37)");
-      horizonGlow.addColorStop(0.28, "rgba(202, 102, 64, 0.16)");
+      var horizonGlow = context.createRadialGradient(width * 0.79, height * 0.67, 0, width * 0.79, height * 0.67, width * 0.56);
+      horizonGlow.addColorStop(0, "rgba(255, 94, 39, 0.45)");
+      horizonGlow.addColorStop(0.28, "rgba(218, 76, 43, 0.2)");
       horizonGlow.addColorStop(1, "rgba(202, 102, 64, 0)");
       context.fillStyle = horizonGlow;
       context.fillRect(0, 0, width, height);
 
       var coolHaze = context.createRadialGradient(width * 0.13, height * 0.69, 0, width * 0.13, height * 0.69, width * 0.49);
-      coolHaze.addColorStop(0, "rgba(56, 154, 145, 0.19)");
-      coolHaze.addColorStop(1, "rgba(56, 154, 145, 0)");
+      coolHaze.addColorStop(0, "rgba(110, 116, 124, 0.12)");
+      coolHaze.addColorStop(1, "rgba(74, 82, 89, 0)");
       context.fillStyle = coolHaze;
       context.fillRect(0, 0, width, height);
 
@@ -851,7 +954,7 @@
       if (!reducedMotion && now - lastLightning > nextLightning) {
         lightningAt = now;
         lastLightning = now;
-        nextLightning = 13000 + random() * 9500;
+        nextLightning = 8500 + random() * 7500;
         lightning = 1;
       }
       if (lightning > 0) {
@@ -861,79 +964,66 @@
 
       var distantHaze = context.createLinearGradient(0, height * 0.48, 0, height * 0.83);
       distantHaze.addColorStop(0, "rgba(225, 153, 116, 0)");
-      distantHaze.addColorStop(0.55, "rgba(224, 166, 130, 0.18)");
+      distantHaze.addColorStop(0.55, "rgba(255, 132, 82, 0.2)");
       distantHaze.addColorStop(1, "rgba(224, 166, 130, 0)");
       context.fillStyle = distantHaze;
       context.fillRect(0, height * 0.48, width, height * 0.35);
 
       drawMountain([
-        [0, 0.67], [0.09, 0.56], [0.17, 0.62], [0.28, 0.47], [0.35, 0.57],
-        [0.46, 0.51], [0.56, 0.65], [0.7, 0.53], [0.82, 0.65], [0.93, 0.52],
+        [0, 0.66], [0.09, 0.53], [0.17, 0.61], [0.28, 0.43], [0.35, 0.56],
+        [0.46, 0.47], [0.56, 0.64], [0.7, 0.49], [0.82, 0.63], [0.93, 0.47],
         [1, 0.59], [1, 0.86], [0, 0.86]
-      ], "#384743", "#172522");
+      ], "#323537", "#161719");
       drawMountain([
-        [0, 0.75], [0.13, 0.67], [0.23, 0.72], [0.33, 0.63], [0.47, 0.72],
-        [0.6, 0.61], [0.7, 0.72], [0.86, 0.62], [1, 0.72], [1, 0.88], [0, 0.88]
-      ], "#2d3933", "#101a18");
+        [0, 0.75], [0.13, 0.66], [0.23, 0.73], [0.33, 0.61], [0.47, 0.72],
+        [0.6, 0.59], [0.7, 0.71], [0.86, 0.6], [1, 0.71], [1, 0.89], [0, 0.89]
+      ], "#242729", "#0d1012");
 
       drawMountain([
-        [0.35, 0.8], [0.49, 0.61], [0.58, 0.68], [0.7, 0.43], [0.79, 0.54],
-        [0.89, 0.39], [1, 0.63], [1, 0.84], [0.35, 0.84]
-      ], "#202c29", "#101816");
+        [0.35, 0.8], [0.49, 0.59], [0.58, 0.68], [0.7, 0.4], [0.79, 0.53],
+        [0.89, 0.35], [1, 0.62], [1, 0.84], [0.35, 0.84]
+      ], "#191c20", "#0b0d10");
       drawMountain([
-        [0.56, 0.81], [0.67, 0.58], [0.73, 0.65], [0.81, 0.27], [0.89, 0.55],
-        [0.95, 0.62], [1, 0.7], [1, 0.87], [0.56, 0.87]
-      ], "#3a342e", "#121b18");
+        [0.56, 0.81], [0.67, 0.55], [0.73, 0.64], [0.81, 0.2], [0.88, 0.47],
+        [0.95, 0.6], [1, 0.68], [1, 0.87], [0.56, 0.87]
+      ], "#292426", "#100e11");
 
       polygon([
-        [0.81, 0.27], [0.89, 0.55], [0.95, 0.62], [1, 0.7], [1, 0.84],
-        [0.79, 0.8], [0.84, 0.62], [0.77, 0.53]
-      ], "#26211f");
+        [0.81, 0.2], [0.88, 0.47], [0.95, 0.6], [1, 0.68], [1, 0.84],
+        [0.79, 0.8], [0.84, 0.6], [0.77, 0.48]
+      ], "#211819");
       polygon([
-        [0.81, 0.28], [0.77, 0.53], [0.84, 0.62], [0.79, 0.8], [0.68, 0.81],
-        [0.73, 0.64], [0.67, 0.58]
-      ], "#252f29");
+        [0.81, 0.21], [0.77, 0.48], [0.84, 0.6], [0.79, 0.8], [0.68, 0.81],
+        [0.73, 0.63], [0.67, 0.55]
+      ], "#242124");
 
-      var craterGlow = context.createRadialGradient(width * 0.81, height * 0.29, 1, width * 0.81, height * 0.29, width * 0.12);
-      craterGlow.addColorStop(0, "rgba(255, 225, 142, 0.94)");
-      craterGlow.addColorStop(0.09, "rgba(255, 121, 59, 0.72)");
-      craterGlow.addColorStop(0.36, "rgba(248, 89, 46, 0.24)");
+      var craterPulse = reducedMotion ? 1 : 0.82 + Math.sin(elapsed * 0.008) * 0.18;
+      var craterGlow = context.createRadialGradient(width * 0.81, height * 0.22, 1, width * 0.81, height * 0.25, width * 0.17);
+      craterGlow.addColorStop(0, "rgba(255, 236, 169, " + craterPulse + ")");
+      craterGlow.addColorStop(0.08, "rgba(255, 113, 48, 0.78)");
+      craterGlow.addColorStop(0.36, "rgba(248, 67, 35, 0.3)");
       craterGlow.addColorStop(1, "rgba(248, 89, 46, 0)");
       context.fillStyle = craterGlow;
       context.beginPath();
-      context.ellipse(width * 0.81, height * 0.29, width * 0.12, height * 0.1, 0, 0, Math.PI * 2);
+      context.ellipse(width * 0.81, height * 0.25, width * 0.17, height * 0.14, 0, 0, Math.PI * 2);
       context.fill();
 
-      context.save();
-      context.lineCap = "round";
-      context.lineJoin = "round";
-      context.shadowColor = "#ff672d";
-      context.shadowBlur = width * 0.024;
-      context.strokeStyle = "rgba(247, 89, 37, 0.86)";
-      context.lineWidth = Math.max(7, width * 0.009);
-      context.beginPath();
-      context.moveTo(width * 0.81, height * 0.29);
-      context.bezierCurveTo(width * 0.795, height * 0.38, width * 0.845, height * 0.4, width * 0.822, height * 0.49);
-      context.bezierCurveTo(width * 0.8, height * 0.56, width * 0.875, height * 0.61, width * 0.86, height * 0.76);
-      context.moveTo(width * 0.813, height * 0.37);
-      context.bezierCurveTo(width * 0.76, height * 0.46, width * 0.824, height * 0.52, width * 0.781, height * 0.63);
-      context.stroke();
-      context.shadowBlur = width * 0.009;
-      context.strokeStyle = "rgba(255, 211, 111, 0.9)";
-      context.lineWidth = Math.max(1.4, width * 0.0018);
-      context.beginPath();
-      context.moveTo(width * 0.81, height * 0.3);
-      context.bezierCurveTo(width * 0.795, height * 0.38, width * 0.845, height * 0.4, width * 0.822, height * 0.49);
-      context.bezierCurveTo(width * 0.8, height * 0.56, width * 0.875, height * 0.61, width * 0.86, height * 0.76);
-      context.stroke();
-      context.restore();
+      drawMagmaFlow([
+        [0.81, 0.23], [0.79, 0.33], [0.82, 0.42], [0.8, 0.5], [0.84, 0.59], [0.82, 0.67], [0.86, 0.77]
+      ], elapsed, 0.4);
+      drawMagmaFlow([
+        [0.8, 0.35], [0.76, 0.42], [0.77, 0.5], [0.72, 0.56], [0.73, 0.64], [0.68, 0.73], [0.69, 0.79]
+      ], elapsed, 1.7);
+      drawMagmaFlow([
+        [0.82, 0.39], [0.87, 0.45], [0.85, 0.52], [0.9, 0.58], [0.89, 0.65], [0.95, 0.74]
+      ], elapsed, 2.9);
 
       drawLightning(lightning);
 
       var ground = context.createLinearGradient(0, height * 0.72, 0, height);
-      ground.addColorStop(0, "#29312a");
-      ground.addColorStop(0.25, "#171e1a");
-      ground.addColorStop(1, "#0a100e");
+      ground.addColorStop(0, "#2c211d");
+      ground.addColorStop(0.25, "#181514");
+      ground.addColorStop(1, "#08090b");
       polygon([
         [0, 0.75], [0.13, 0.72], [0.25, 0.76], [0.38, 0.72], [0.52, 0.78],
         [0.67, 0.72], [0.81, 0.77], [0.93, 0.73], [1, 0.76], [1, 1], [0, 1]
@@ -943,18 +1033,20 @@
         drawSplitLanes(elapsed);
       }
 
-      for (var fissure = 0; fissure < 6; fissure += 1) {
-        var fissureX = width * (0.08 + fissure * 0.16);
+      for (var fissure = 0; fissure < 8; fissure += 1) {
+        var fissureX = width * (0.055 + fissure * 0.125);
+        var fissurePulse = reducedMotion ? 0.72 : 0.56 + (Math.sin(elapsed * 0.003 + fissure * 1.7) + 1) * 0.19;
         context.save();
-        context.globalAlpha = 0.18 + Math.sin(elapsed * 0.001 + fissure) * 0.04;
-        context.strokeStyle = fissure % 2 === 0 ? "#f47745" : "#e8af69";
-        context.shadowColor = "#f05a31";
-        context.shadowBlur = 10;
-        context.lineWidth = Math.max(1, width * 0.0015);
+        context.globalAlpha = fissurePulse;
+        context.strokeStyle = fissure % 2 === 0 ? "#ff5728" : "#ffc46d";
+        context.shadowColor = "#ff3c1c";
+        context.shadowBlur = 16;
+        context.lineWidth = Math.max(2, width * 0.003);
         context.beginPath();
         context.moveTo(fissureX, height * 0.81);
-        context.lineTo(fissureX + width * 0.018, height * 0.86);
-        context.lineTo(fissureX + width * 0.011, height * 0.9);
+        context.lineTo(fissureX + width * 0.018, height * 0.84);
+        context.lineTo(fissureX - width * 0.008, height * 0.88);
+        context.lineTo(fissureX + width * 0.013, height * 0.93);
         context.stroke();
         context.restore();
       }
@@ -971,6 +1063,7 @@
       context.fillRect(0, height * 0.72, width, height * 0.14);
 
       drawRocks();
+      drawEmbers(elapsed);
       drawExplorer(now);
 
       var vignette = context.createLinearGradient(0, 0, 0, height);

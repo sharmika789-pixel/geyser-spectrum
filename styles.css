@@ -284,6 +284,7 @@ body {
   content: "";
   pointer-events: none;
   background:
+    radial-gradient(ellipse at 79% 69%, rgba(255, 75, 29, .17), transparent 34%),
     linear-gradient(90deg, rgba(5, 13, 14, .93) 0%, rgba(6, 14, 14, .77) 30%, rgba(7, 14, 14, .2) 58%, transparent 82%),
     linear-gradient(0deg, rgba(8, 14, 13, .68) 0%, transparent 29%);
 }
