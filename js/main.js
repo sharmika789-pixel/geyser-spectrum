@@ -5,6 +5,9 @@
   window.GeothermalWorld.create(document.getElementById("world-canvas"));
   var game = window.SpectrumGame.create(elements, 5);
   var spectroscope = window.Spectroscope.create(document.getElementById("spectrum-canvas"));
+  var gameMode = "beginner";
+  var BEGINNER_DURATION_SECONDS = 90;
+  var CHALLENGE_DURATION_SECONDS = 30;
   var prismAngle = document.getElementById("prism-angle");
   var prismAngleValue = document.getElementById("prism-angle-value");
   var slitWidth = document.getElementById("slit-width");
@@ -17,7 +20,13 @@
   var resolutionValue = document.getElementById("resolution-value");
   var timerValue = document.getElementById("timer-value");
   var timerBar = document.getElementById("timer-bar");
+  var timerLabel = document.getElementById("timer-label");
   var timerStat = document.querySelector(".timer-stat");
+  var gameCard = document.querySelector(".game-card");
+  var gameModeTitle = document.getElementById("game-mode-title");
+  var gameModeButtons = document.querySelectorAll("[data-game-mode]");
+  var gameModeNote = document.getElementById("game-mode-note");
+  var gameModeMeta = document.getElementById("game-mode-meta");
   var hudScore = document.getElementById("hud-score");
   var hudCombo = document.getElementById("hud-combo");
   var hudLevel = document.getElementById("hud-level");
@@ -30,7 +39,7 @@
   var roundTimer = 0;
   var roundDeadline = 0;
   var advanceTimeout = 0;
-  var ROUND_DURATION_SECONDS = 30;
+  var ROUND_DURATION_SECONDS = BEGINNER_DURATION_SECONDS;
   var activeRoundDurationSeconds = ROUND_DURATION_SECONDS;
   var nextRoundBonusSeconds = 0;
   var displayedStreak = 0;
@@ -46,6 +55,65 @@
   var scoreDisplay = document.getElementById("session-score");
   var sessionFinished = false;
 
+  function formatDuration(totalSeconds) {
+    var minutes = Math.floor(totalSeconds / 60);
+    var seconds = totalSeconds % 60;
+    return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+  }
+
+  function updateModeControls() {
+    var disabled = game.getState().active;
+    gameModeButtons.forEach(function (button) {
+      button.disabled = disabled;
+    });
+  }
+
+  function updateGameModePresentation() {
+    var beginner = gameMode === "beginner";
+    ROUND_DURATION_SECONDS = beginner ? BEGINNER_DURATION_SECONDS : CHALLENGE_DURATION_SECONDS;
+    gameCard.classList.toggle("is-beginner", beginner);
+    gameModeTitle.textContent = beginner ? "GUIDED BEGINNER" : "FIELD CHALLENGE";
+    gameModeNote.textContent = beginner
+      ? "ONE BRIGHT TARGET · 90 SECONDS PER SAMPLE"
+      : "FULL SPECTRUM LOCK · 30 SECONDS PER SAMPLE";
+    timerLabel.textContent = "TIME / " + ROUND_DURATION_SECONDS + "S";
+    timerValue.setAttribute("aria-label", ROUND_DURATION_SECONDS + "-second per-sample countdown");
+    gameModeMeta.textContent = beginner ? "GUIDED · TAKE YOUR TIME" : "CHALLENGE · 30S LIMIT";
+    gameModeButtons.forEach(function (button) {
+      var selected = button.getAttribute("data-game-mode") === gameMode;
+      button.classList.toggle("is-active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    if (!game.getState().active) {
+      timerValue.textContent = formatDuration(ROUND_DURATION_SECONDS);
+      timerBar.style.width = "100%";
+    }
+    if (!sessionFinished) {
+      gameDescription.textContent = beginner
+        ? "Practice at your own pace: identify the sample, then align one bright target to open its simple lock."
+        : "Compare the full emission pattern, choose an element, and align every absorption target before time runs out.";
+      gameFeedback.textContent = beginner
+        ? "Start when you’re ready. There’s no rush."
+        : "Start a 30-second field challenge when you’re ready.";
+      gameButton.querySelector("span:first-child").textContent =
+        beginner ? "Begin guided practice" : "Begin field session";
+    }
+    updateModeControls();
+  }
+
+  function displayTargetForMode(element) {
+    if (!element || gameMode !== "beginner" || !Array.isArray(element.absorption) || element.absorption.length === 0) {
+      return element;
+    }
+    var strongestTarget = element.absorption.reduce(function (strongest, line) {
+      return line.intensity > strongest.intensity ? line : strongest;
+    });
+    return {
+      name: element.name,
+      absorption: [strongestTarget]
+    };
+  }
+
   function updatePrismSettings() {
     var angle = Number(prismAngle.value);
     var width = Number(slitWidth.value);
@@ -59,7 +127,9 @@
     if (game.getState().active && !game.getState().answered) {
       var selected = answerOptions.querySelector("input:checked");
       if (selected) {
-        lockStatus.textContent = "Target armed · tune prism angle and slit for a precise match.";
+        lockStatus.textContent = gameMode === "beginner"
+          ? "One target active · align it with the brightest emission line."
+          : "Target armed · tune prism angle and slit for a precise match.";
         lockMatch.textContent = "—%";
         lockIcon.textContent = "◇";
         lockIcon.className = "lock-readout-icon";
@@ -68,14 +138,27 @@
   }
 
   function setLockTarget(element) {
-    spectroscope.setTarget(element);
+    var target = displayTargetForMode(element);
+    spectroscope.setTarget(target);
     lockMatch.textContent = "—%";
     lockIcon.textContent = "◇";
     lockIcon.className = "lock-readout-icon";
     lockStatus.textContent = element
-      ? element.name.toUpperCase() + " TARGET · " + element.absorption.length + " ABSORPTION MARKERS"
+      ? gameMode === "beginner"
+        ? "SINGLE TARGET · ALIGN WITH THE BRIGHTEST LINE."
+        : element.name.toUpperCase() + " TARGET · " + element.absorption.length + " ABSORPTION MARKERS"
       : "Select an element to reveal its absorption targets.";
   }
+
+  gameModeButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (game.getState().active) {
+        return;
+      }
+      gameMode = button.getAttribute("data-game-mode");
+      updateGameModePresentation();
+    });
+  });
 
   prismAngle.addEventListener("input", updatePrismSettings);
   slitWidth.addEventListener("input", updatePrismSettings);
@@ -135,6 +218,11 @@
     sessionProgressBar.style.width = (completed / state.roundLimit * 100) + "%";
   }
 
+  function updateSamplesRemaining(state) {
+    var remaining = state.roundLimit - state.round + (state.answered ? 0 : 1);
+    progressLabel.textContent = remaining + (remaining === 1 ? " SAMPLE LEFT" : " SAMPLES LEFT");
+  }
+
   function stopRoundTimer() {
     if (roundTimer) {
       window.clearInterval(roundTimer);
@@ -149,10 +237,14 @@
     }
     var remaining = Math.max(0, roundDeadline - Date.now());
     var seconds = Math.ceil(remaining / 1000);
-    timerValue.textContent = "00:" + String(seconds).padStart(2, "0");
+    timerValue.textContent = formatDuration(seconds);
     timerBar.style.width = (remaining / (activeRoundDurationSeconds * 1000) * 100) + "%";
-    timerStat.classList.toggle("is-low", seconds <= 10 && seconds > 5);
-    timerStat.classList.toggle("is-critical", seconds <= 5);
+    if (gameMode === "beginner") {
+      timerStat.classList.remove("is-low", "is-critical");
+    } else {
+      timerStat.classList.toggle("is-low", seconds <= 10 && seconds > 5);
+      timerStat.classList.toggle("is-critical", seconds <= 5);
+    }
     if (remaining <= 0) {
       stopRoundTimer();
       expireRound();
@@ -165,7 +257,7 @@
     advanceTimeout = 0;
     activeRoundDurationSeconds = ROUND_DURATION_SECONDS + bonusSeconds;
     roundDeadline = Date.now() + activeRoundDurationSeconds * 1000;
-    timerValue.textContent = "00:" + String(activeRoundDurationSeconds).padStart(2, "0");
+    timerValue.textContent = formatDuration(activeRoundDurationSeconds);
     timerBar.style.width = "100%";
     timerStat.classList.remove("is-low", "is-critical");
     hudTimeBonus.textContent = bonusSeconds > 0 ? "+" + bonusSeconds + "s" : "";
@@ -211,6 +303,7 @@
     playAnimation(document.querySelector(".game-card"), "is-timeout", 650);
     updateScore(result.state);
     updateProgress(result.state);
+    updateSamplesRemaining(result.state);
     advanceTimeout = window.setTimeout(advanceRound, 1300);
   }
 
@@ -221,11 +314,16 @@
     sampleName.textContent = "Unknown sample " + String(state.round).padStart(2, "0");
     spectroscope.setLines(sample.lines);
     setLockTarget(null);
+    updateModeControls();
     roundLabel.textContent = "ROUND " + String(state.round).padStart(2, "0") + " / " + String(state.roundLimit).padStart(2, "0");
-    gameDescription.textContent = "Choose an element to reveal its absorption targets. Align them with the emission peaks to open the lock.";
-    gameFeedback.textContent = "Compare the line positions, then make your call.";
+    gameDescription.textContent = gameMode === "beginner"
+      ? "Step 1: compare the brightest emission line with the element choices. Then align the single target."
+      : "Choose an element to reveal its absorption targets. Align them with the emission peaks to open the lock.";
+    gameFeedback.textContent = gameMode === "beginner"
+      ? "Take your time. The brightest line is your first clue."
+      : "Compare the line positions, then make your call.";
     gameFeedback.className = "game-feedback";
-    progressLabel.textContent = (state.roundLimit - state.round + 1) + (state.roundLimit - state.round === 0 ? " SAMPLE LEFT" : " SAMPLES LEFT");
+    updateSamplesRemaining(state);
     answerOptions.disabled = false;
     answerOptions.querySelectorAll("input").forEach(function (input) { input.checked = false; });
     gameButton.querySelector("span:first-child").textContent = "Check identification";
@@ -253,6 +351,7 @@
     timerValue.textContent = "00:00";
     timerBar.style.width = "0%";
     timerStat.classList.remove("is-low", "is-critical");
+    updateModeControls();
     hudTimeBonus.textContent = "";
     hudTimeBonus.setAttribute("aria-label", "");
     hudTimeBonus.classList.remove("is-active");
@@ -266,6 +365,14 @@
     lockMatch.textContent = analysis.confidence + "%";
 
     if (result.result === "misaligned") {
+      if (gameMode === "beginner") {
+        gameFeedback.textContent = "Almost. Align the one diamond target with the brightest emission line, then check again. A precise lock uses a 48° prism angle and a narrow slit.";
+        gameFeedback.className = "game-feedback is-incorrect";
+        lockStatus.textContent = "SINGLE TARGET MISALIGNED · TRY AGAIN";
+        lockIcon.textContent = "◈";
+        lockIcon.className = "lock-readout-icon is-misaligned";
+        return;
+      }
       gameFeedback.textContent = "Correct element, but the lock is not aligned yet — " +
         analysis.matched + " of " + analysis.expected + " target lines match at " + analysis.confidence +
         "% confidence; at least " + analysis.threshold + "% is needed. Retune the prism or narrow the slit.";
@@ -277,9 +384,19 @@
       return;
     }
 
+    if (result.result === "try_again") {
+      gameFeedback.textContent = "Not quite. Try another element; Beginner practice has no penalty and your time is unchanged.";
+      gameFeedback.className = "game-feedback";
+      lockStatus.textContent = "TRY ANOTHER ELEMENT · NO PENALTY";
+      lockIcon.textContent = "◇";
+      lockIcon.className = "lock-readout-icon";
+      return;
+    }
+
     stopRoundTimer();
     updateScore(state);
     updateProgress(state);
+    updateSamplesRemaining(state);
     answerOptions.disabled = true;
     gameButton.disabled = false;
     gameButton.removeAttribute("aria-disabled");
@@ -295,11 +412,23 @@
       var streakMessage = state.streak >= 2 ? " Combo ×" + state.streak + "!" : "";
       var bonusMessage = nextRoundBonusSeconds > 0 ? " +" + nextRoundBonusSeconds + "s on the next sample." : "";
       lockStatus.textContent = "ELEMENT LOCK OPEN · " + analysis.matched + "/" + analysis.expected + " LINES ALIGNED";
+      if (gameMode === "beginner") {
+        lockStatus.textContent = "SINGLE-TARGET LOCK OPEN · 1/1 LINE ALIGNED";
+      }
       lockIcon.textContent = "◆";
       lockIcon.className = "lock-readout-icon is-open";
-      gameFeedback.textContent = "Correct — " + state.sample.name + " at " +
-        state.sample.lines.map(function (line) { return Math.round(line.wavelength); }).join(", ") + " nm. +" +
-        result.award + " points at " + result.multiplier + "×." + streakMessage + bonusMessage;
+      if (gameMode === "beginner") {
+        var strongestLine = state.sample.lines.reduce(function (strongest, line) {
+          return line.intensity > strongest.intensity ? line : strongest;
+        });
+        gameFeedback.textContent = "Correct — you aligned " + state.sample.name + "'s strongest line at " +
+          Math.round(strongestLine.wavelength) + " nm. +" + result.award + " points at " +
+          result.multiplier + "×." + streakMessage + bonusMessage;
+      } else {
+        gameFeedback.textContent = "Correct — " + state.sample.name + " at " +
+          state.sample.lines.map(function (line) { return Math.round(line.wavelength); }).join(", ") +
+          " nm. +" + result.award + " points at " + result.multiplier + "×." + streakMessage + bonusMessage;
+      }
       gameFeedback.className = "game-feedback is-correct";
       gameButton.querySelector("span:first-child").textContent =
         state.round === state.roundLimit ? "See session results" : "Next sample";
@@ -350,8 +479,10 @@
     }
 
     var target = elements.find(function (element) { return element.name === selected.value; });
-    var analysis = spectroscope.analyze(target);
-    revealResult(game.submit(selected.value, analysis.resolved), analysis);
+    var analysis = spectroscope.analyze(target, { singleTarget: gameMode === "beginner" });
+    revealResult(game.submit(selected.value, analysis.resolved, {
+      allowRetry: gameMode === "beginner"
+    }), analysis);
   });
 
   answerOptions.addEventListener("change", function () {
@@ -359,8 +490,12 @@
       var selected = answerOptions.querySelector("input:checked");
       var target = elements.find(function (element) { return element.name === (selected && selected.value); });
       setLockTarget(target || null);
-      gameFeedback.textContent = "Ready to check your identification.";
+      gameFeedback.textContent = gameMode === "beginner"
+        ? "Step 2: align the single target with the brightest line, then check."
+        : "Ready to check your identification.";
       gameFeedback.className = "game-feedback";
     }
   });
+
+  updateGameModePresentation();
 })();

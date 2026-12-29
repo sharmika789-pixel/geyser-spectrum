@@ -18,7 +18,7 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 
 ## Game
 
-Explore the animated geothermal basin, then Start a field session and identify five unknown Hydrogen, Helium, or Neon samples from their emission lines. Each sample has a 30-second countdown; missed samples advance automatically and reset the combo. Consecutive accurate matches build a score multiplier (up to 5×) and award up to 8 bonus seconds for the next sample.
+Explore the animated geothermal basin, then choose a mode and identify five unknown Hydrogen, Helium, or Neon samples from their emission lines. Guided Beginner gives 90 seconds per sample, highlights only the strongest absorption target, provides step-by-step hints, and lets you retry guesses without losing time or combo. Field Challenge keeps the full absorption lock and 30-second countdown; missed samples advance automatically and reset the combo. In either mode, consecutive accurate matches build a score multiplier (up to 5×) and award up to 8 bonus seconds for the next sample.
 
 The session HUD tracks the countdown, score, correct-answer combo, current level, and sample progress.
 

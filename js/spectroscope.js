@@ -285,12 +285,20 @@
           : "Emission spectrum with " + lines.length + " observed spectral lines.");
         draw();
       },
-      analyze: function (element) {
+      analyze: function (element, options) {
         var referenceLines = element && element.lines;
-        if (!Array.isArray(referenceLines) || referenceLines.length === 0 || lines.length === 0) {
+        var observationLines = lines;
+        var singleTarget = !!(options && options.singleTarget);
+        if (singleTarget && Array.isArray(referenceLines) && referenceLines.length > 0) {
+          var strongestReference = referenceLines.reduce(function (strongest, line) {
+            return line.intensity > strongest.intensity ? line : strongest;
+          });
+          referenceLines = [strongestReference];
+        }
+        if (!Array.isArray(referenceLines) || referenceLines.length === 0 || observationLines.length === 0) {
           return {
             matched: 0,
-            observed: lines.length,
+            observed: observationLines.length,
             expected: Array.isArray(referenceLines) ? referenceLines.length : 0,
             confidence: 0,
             maxError: null,
@@ -306,7 +314,7 @@
         var ratio = currentDispersion / calibratedDispersion;
         var resolution = settings.slitWidth * 0.22;
         var tolerance = Math.max(0.5, 1.8 - settings.slitWidth * 0.065);
-        var observed = lines.map(function (line) {
+        var observed = observationLines.map(function (line) {
           return {
             wavelength: centerWavelength + (line.wavelength - centerWavelength) * ratio,
             intensity: line.intensity
@@ -324,6 +332,11 @@
           }
           return resolvedLines;
         }, []);
+        if (singleTarget) {
+          observed = [observed.reduce(function (strongest, line) {
+            return line.intensity > strongest.intensity ? line : strongest;
+          })];
+        }
 
         var referenceAssignments = [];
         function assignPeak(observedIndex, visitedReferences) {

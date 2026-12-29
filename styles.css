@@ -547,6 +547,40 @@ h1 span { color: #f0a16d; }
 }
 .game-topline, .game-description, .game-meta, .round-label { color: #b3bcb0; }
 .round-label { color: #e7af7e; }
+.game-mode-picker { display: flex; gap: 6px; margin-top: 10px; }
+.game-mode-button {
+  min-height: 27px;
+  padding: 0 9px;
+  border: 1px solid rgba(216, 228, 208, .17);
+  border-radius: 3px;
+  background: rgba(5, 10, 9, .24);
+  color: #bac4b7;
+  font: 7px var(--mono);
+  letter-spacing: .35px;
+  cursor: pointer;
+}
+.game-mode-button:hover { border-color: rgba(186, 215, 168, .55); color: #f0efe4; }
+.game-mode-button.is-active { border-color: rgba(179, 212, 157, .55); background: rgba(156, 195, 140, .16); color: #d8e8c8; }
+.game-mode-button:last-child.is-active { border-color: rgba(232, 187, 139, .48); background: rgba(232, 174, 119, .13); color: #f2cfaa; }
+.game-mode-button:focus-visible { outline: 2px solid #c1dda8; outline-offset: 2px; }
+.game-mode-button:disabled { cursor: not-allowed; }
+.game-mode-note { margin: 7px 0 0; color: #a9bda7; font: 7px var(--mono); letter-spacing: .45px; }
+.game-card.is-beginner {
+  border-color: rgba(164, 198, 149, .2);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(159, 192, 146, .12), transparent 48%),
+    linear-gradient(155deg, #1b2821, #121b17);
+}
+.game-card.is-beginner .round-label { color: #c0d5a9; }
+.game-card.is-beginner .timer-stat.is-low .hud-value,
+.game-card.is-beginner .timer-stat.is-critical .hud-value { color: #f2c78f; animation: none; }
+.game-card.is-beginner .timer-stat.is-low .hud-meter > span,
+.game-card.is-beginner .timer-stat.is-critical .hud-meter > span { background: linear-gradient(90deg, #eca16d, #f3ce90); }
+.game-card.is-beginner .primary-button { background: linear-gradient(105deg, #c3d7a7, #d4e4b9); box-shadow: 0 4px 16px rgba(165, 199, 143, .1); }
+.game-card.is-beginner .primary-button:hover { background: linear-gradient(105deg, #d0e1b8, #e0ecc8); }
+.game-card.is-beginner .primary-button:focus-visible { outline-color: #c8dfb0; }
+.game-card.is-beginner.is-shaking,
+.game-card.is-beginner.is-timeout { animation: none; }
 .challenge-icon { border-color: rgba(232, 187, 139, .29); background: rgba(247, 233, 205, .04); }
 .challenge-icon span { background: #d7b887; }
 .challenge-icon span:nth-child(2) { background: #f2a56d; }

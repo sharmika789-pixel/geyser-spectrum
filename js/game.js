@@ -41,7 +41,7 @@
       return chooseSample();
     }
 
-    function submit(guess, spectralMatch) {
+    function submit(guess, spectralMatch, options) {
       if (!state.active || state.answered || !state.sample) {
         return { result: "unavailable", state: getState() };
       }
@@ -52,6 +52,10 @@
 
       if (guess === state.sample.name && spectralMatch !== true) {
         return { result: "misaligned", state: getState() };
+      }
+
+      if (guess !== state.sample.name && options && options.allowRetry) {
+        return { result: "try_again", state: getState() };
       }
 
       state.answered = true;
