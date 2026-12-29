@@ -598,6 +598,22 @@
     }
   }
 
+  geothermalWorld.setHazardCollisionHandler(function (hazard) {
+    var state = game.getState();
+    if (!state.active || state.answered || !roundDeadline) {
+      return;
+    }
+
+    roundDeadline = Math.max(Date.now(), roundDeadline - hazard.penaltySeconds * 1000);
+    updateTimer();
+    state = game.getState();
+    if (state.active && !state.answered) {
+      gameFeedback.textContent = "Collision with " + hazard.label.toLowerCase() +
+        " — penalty: -" + hazard.penaltySeconds + " seconds.";
+      gameFeedback.className = "game-feedback is-incorrect";
+    }
+  });
+
   function startRoundTimer(bonusSeconds) {
     stopRoundTimer();
     window.clearTimeout(advanceTimeout);

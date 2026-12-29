@@ -27,13 +27,18 @@
     var randomSeed = 78131;
     var player = null;
     var environment = "basin";
+    var hazardCollisionHandler = null;
     var keys = { left: false, right: false };
     var jumpQueued = false;
     var pointer = { x: 0, y: 0, active: false };
     var vents = [
-      { id: "west", position: 0.56, offset: 0.02 },
-      { id: "middle", position: 0.69, offset: 0.32 },
-      { id: "east", position: 0.86, offset: 0.5 }
+      { id: "west", position: 0.56, offset: 0.02, rotation: 1 },
+      { id: "middle", position: 0.69, offset: 0.32, rotation: -0.8 },
+      { id: "east", position: 0.86, offset: 0.5, rotation: 0.65 }
+    ];
+    var movingObstacles = [
+      { id: "slag-west", start: 0.1, end: 0.47, travelTime: 5200, offset: 0.1, rotation: 1 },
+      { id: "slag-east", start: 0.54, end: 0.96, travelTime: 6400, offset: 0.68, rotation: -1 }
     ];
     var hazardAlert = canvas.parentElement.querySelector(".world-alert");
     var hazardAlertTimer = 0;
@@ -437,6 +442,25 @@
       context.ellipse(sourceX, ground, width * 0.033, height * 0.02, 0, 0, Math.PI * 2);
       context.stroke();
       context.restore();
+
+      var ventRotation = (reducedMotion ? 0 : elapsed * 0.0012) * vent.rotation +
+        vent.offset * Math.PI * 2;
+      var ventColor = state.stage === "erupting" ? "rgba(255, 156, 102, 0.92)" :
+        state.stage === "warning" ? "rgba(242, 209, 137, 0.82)" : "rgba(156, 220, 204, 0.58)";
+      context.save();
+      context.translate(sourceX, ground);
+      context.rotate(ventRotation);
+      context.strokeStyle = ventColor;
+      context.lineWidth = Math.max(1.5, width * 0.002);
+      context.beginPath();
+      context.ellipse(0, 0, width * 0.033, height * 0.02, 0, 0, Math.PI * 2);
+      for (var vane = 0; vane < 4; vane += 1) {
+        var angle = vane * Math.PI / 2;
+        context.moveTo(Math.cos(angle) * width * 0.012, Math.sin(angle) * height * 0.007);
+        context.lineTo(Math.cos(angle) * width * 0.03, Math.sin(angle) * height * 0.018);
+      }
+      context.stroke();
+      context.restore();
     }
 
     function randomValue(index, offset) {
@@ -467,6 +491,54 @@
         context.lineTo(left + rock.size * 0.81, top + rock.height * 0.36);
         context.stroke();
       });
+    }
+
+    function movingObstacleState(obstacle, elapsed) {
+      var travel = (elapsed / obstacle.travelTime + obstacle.offset) % 2;
+      var progress = travel <= 1 ? travel : 2 - travel;
+      var x = width * (obstacle.start + (obstacle.end - obstacle.start) * progress);
+      return {
+        x: x,
+        y: surfaceAt(x) - height * 0.26,
+        radius: width * 0.018,
+        cycle: Math.floor(elapsed / (obstacle.travelTime * 2))
+      };
+    }
+
+    function drawMovingObstacle(obstacle, elapsed) {
+      var state = movingObstacleState(obstacle, elapsed);
+      var radius = state.radius;
+      context.save();
+      context.translate(state.x, state.y);
+      context.rotate(reducedMotion ? obstacle.offset * Math.PI : elapsed * 0.0018 * obstacle.rotation);
+      context.fillStyle = "rgba(244, 100, 52, 0.16)";
+      context.beginPath();
+      context.arc(0, 0, radius * 1.8, 0, Math.PI * 2);
+      context.fill();
+      context.shadowColor = "#ff7043";
+      context.shadowBlur = reducedMotion ? 0 : 12;
+      context.fillStyle = "#30201c";
+      context.strokeStyle = "#ed9b68";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(-radius, -radius * 0.24);
+      context.lineTo(-radius * 0.38, -radius * 0.88);
+      context.lineTo(radius * 0.42, -radius * 0.72);
+      context.lineTo(radius, -radius * 0.08);
+      context.lineTo(radius * 0.58, radius * 0.76);
+      context.lineTo(-radius * 0.38, radius * 0.88);
+      context.closePath();
+      context.fill();
+      context.stroke();
+      context.shadowBlur = 0;
+      context.strokeStyle = "rgba(255, 120, 69, 0.9)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(-radius * 0.48, -radius * 0.15);
+      context.lineTo(radius * 0.12, radius * 0.12);
+      context.lineTo(radius * 0.45, radius * 0.48);
+      context.stroke();
+      context.restore();
     }
 
     function drawSplitLanes(elapsed) {
@@ -533,17 +605,6 @@
         return false;
       }
 
-      for (var index = 0; index < vents.length; index += 1) {
-        var ventX = width * vents[index].position;
-        var ventY = surfaceAt(ventX) - size.height * 0.48;
-        var ventRadius = width * (index === 2 ? 0.021 : 0.024);
-        var distanceX = x - ventX;
-        var distanceY = centerY - ventY;
-        if (distanceX * distanceX + distanceY * distanceY < (radius + ventRadius) * (radius + ventRadius)) {
-          return false;
-        }
-      }
-
       for (var rockIndex = 0; rockIndex < rocks.length; rockIndex += 1) {
         var rock = rocks[rockIndex];
         if (rock.size < Math.max(22, width * 0.03)) {
@@ -575,18 +636,38 @@
         var ventY = surfaceAt(ventX) - size.height * 0.48;
         if (Math.abs(x - ventX) < width * 0.066 + radius &&
             Math.abs(centerY - ventY) < size.height * 0.42) {
-          return { vent: vent, cycle: state.cycle };
+          return {
+            id: vent.id,
+            label: "VENT " + (index + 1),
+            type: "vent",
+            vent: vent,
+            cycle: state.cycle
+          };
+        }
+      }
+      for (var obstacleIndex = 0; obstacleIndex < movingObstacles.length; obstacleIndex += 1) {
+        var obstacle = movingObstacles[obstacleIndex];
+        var movingState = movingObstacleState(obstacle, elapsed);
+        if (Math.abs(x - movingState.x) < movingState.radius + radius &&
+            Math.abs(centerY - movingState.y) < movingState.radius + size.height * 0.12) {
+          return {
+            id: obstacle.id,
+            label: "MOVING SLAG",
+            type: "obstacle",
+            cycle: movingState.cycle
+          };
         }
       }
       return null;
     }
 
-    function showHazardAlert(vent) {
+    function showHazardAlert(blockage) {
       if (!hazardAlert) {
         return;
       }
-      var ventNumber = vents.indexOf(vent) + 1;
-      hazardAlert.textContent = "VENT " + ventNumber + " ERUPTING — ROUTE BLOCKED. JUMP OVER OR WAIT.";
+      hazardAlert.textContent = blockage.type === "vent"
+        ? blockage.label + " ERUPTING — ROUTE BLOCKED. JUMP OVER OR WAIT."
+        : blockage.label + " COLLISION — WATCH THE FLIGHT PATH.";
       hazardAlert.classList.add("is-visible");
       window.clearTimeout(hazardAlertTimer);
       hazardAlertTimer = window.setTimeout(function () {
@@ -601,9 +682,21 @@
       player.vx = -direction * width * 0.12;
       player.facing = -direction;
       player.targetX = null;
-      player.lastHazardId = blockage.vent.id;
+      var recoilX = clamp(player.x - direction * width * 0.03, playerSize().width * 0.6, width - playerSize().width * 0.6);
+      if (canOccupy(recoilX, player.y)) {
+        player.x = recoilX;
+      }
+      player.lastHazardId = blockage.id;
       player.lastHazardCycle = blockage.cycle;
-      showHazardAlert(blockage.vent);
+      showHazardAlert(blockage);
+      if (hazardCollisionHandler) {
+        hazardCollisionHandler({
+          id: blockage.id,
+          label: blockage.label,
+          type: blockage.type,
+          penaltySeconds: 5
+        });
+      }
     }
 
     function playerNeedsFrame() {
@@ -616,6 +709,11 @@
     function updatePlayer(delta, elapsed) {
       var size = playerSize();
       var direction = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      var currentBlockage = activeRouteBlockAt(player.x, player.y, elapsed);
+      if (currentBlockage &&
+          (player.lastHazardId !== currentBlockage.id || player.lastHazardCycle !== currentBlockage.cycle)) {
+        triggerHazardCollision(currentBlockage, direction || player.facing);
+      }
       if (player.recoil > 0) {
         player.recoil = Math.max(0, player.recoil - delta);
         direction = 0;
@@ -658,7 +756,7 @@
         player.vx = 0;
         player.targetX = null;
         if (blockage &&
-            (player.lastHazardId !== blockage.vent.id || player.lastHazardCycle !== blockage.cycle)) {
+            (player.lastHazardId !== blockage.id || player.lastHazardCycle !== blockage.cycle)) {
           triggerHazardCollision(blockage, direction || player.facing);
         } else {
           player.bump = 0.45;
@@ -1063,6 +1161,9 @@
       context.fillRect(0, height * 0.72, width, height * 0.14);
 
       drawRocks();
+      movingObstacles.forEach(function (obstacle) {
+        drawMovingObstacle(obstacle, elapsed);
+      });
       drawEmbers(elapsed);
       drawExplorer(now);
 
@@ -1136,6 +1237,12 @@
     updateAnimation();
 
     return Object.freeze({
+      setHazardCollisionHandler: function (handler) {
+        if (handler !== null && typeof handler !== "function") {
+          throw new Error("The hazard collision handler must be a function or null.");
+        }
+        hazardCollisionHandler = handler;
+      },
       setPressureCycle: function (milliseconds) {
         if (!Number.isFinite(milliseconds) || milliseconds <= 0) {
           throw new Error("The geyser pressure cycle must be a positive duration.");
