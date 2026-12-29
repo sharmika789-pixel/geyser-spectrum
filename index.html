@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
-    <script src="js/elements.js" defer></script>
+    <script src="js/elements.js?v=2" defer></script>
     <script src="js/geothermal-world.js" defer></script>
-    <script src="js/spectroscope.js" defer></script>
-    <script src="js/game.js" defer></script>
-    <script src="js/main.js" defer></script>
+    <script src="js/spectroscope.js?v=4" defer></script>
+    <script src="js/game.js?v=2" defer></script>
+    <script src="js/main.js?v=4" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -70,7 +70,7 @@
               <canvas id="spectrum-canvas" role="img" aria-label="Emission spectrum graph showing sample wavelengths from 380 to 700 nanometers">
                 Your browser does not support the canvas element.
               </canvas>
-              <div class="spectrum-legend"><span><i class="legend-mark"></i> EMISSION LINES <i class="band-legend-mark"></i> SPECTRAL BAND</span><span>WAVELENGTH <b>→</b></span></div>
+              <div class="spectrum-legend"><span><i class="legend-mark"></i> EMISSION LINES <i class="band-legend-mark"></i> RAINBOW <i class="target-legend-mark"></i> ABSORPTION TARGET</span><span>WAVELENGTH <b>→</b></span></div>
             </div>
 
             <div class="prism-controls" aria-label="Adjustable spectroscope controls">
@@ -91,11 +91,16 @@
                   <input id="slit-width" type="range" min="2" max="16" value="7" step="1">
                 </label>
               </div>
+              <div class="lock-readout">
+                <span class="lock-readout-icon" id="lock-icon" aria-hidden="true">◇</span>
+                <p id="lock-status" role="status" aria-live="polite">Select an element to reveal its absorption targets.</p>
+                <span class="lock-match" id="lock-match">—%</span>
+              </div>
             </div>
 
             <div class="instrument-footer">
-              <span><span class="footer-check" aria-hidden="true">✓</span> CALIBRATION VERIFIED</span>
-              <span>RESOLUTION <b>0.2 NM</b></span>
+              <span id="calibration-status"><span class="footer-check" aria-hidden="true">✓</span> <span id="calibration-label">CALIBRATION VERIFIED</span></span>
+              <span>RESOLUTION <b id="resolution-value">1.5 NM</b></span>
               <span>OPTICS <b>PRISM / VISIBLE</b></span>
             </div>
           </article>
@@ -106,7 +111,7 @@
               <span class="challenge-icon" aria-hidden="true"><span></span><span></span><span></span></span>
               <div><p class="section-kicker">READ THE LINES</p><h2 id="game-title">Name that<br>element.</h2></div>
             </div>
-            <p class="game-description" id="game-description">Three elements. One unknown sample. Match the light to its source.</p>
+            <p class="game-description" id="game-description">Choose an element to reveal its absorption targets. Align them with the emission peaks to open the lock.</p>
 
             <fieldset class="answer-options" id="answer-options" disabled>
               <legend>THE SPECTRUM BELONGS TO…</legend>

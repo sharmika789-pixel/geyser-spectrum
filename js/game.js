@@ -34,13 +34,17 @@
       return chooseSample();
     }
 
-    function submit(guess) {
+    function submit(guess, spectralMatch) {
       if (!state.active || state.answered || !state.sample) {
         return { result: "unavailable", state: getState() };
       }
 
       if (!elements.some(function (element) { return element.name === guess; })) {
         return { result: "invalid", state: getState() };
+      }
+
+      if (guess === state.sample.name && spectralMatch !== true) {
+        return { result: "misaligned", state: getState() };
       }
 
       state.answered = true;

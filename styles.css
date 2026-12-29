@@ -359,6 +359,15 @@ h1 span { color: #f0a16d; }
   vertical-align: 1px;
   background: linear-gradient(90deg, #8658fa, #478cf4, #5ddbc1, #e3e96f, #ff854e);
 }
+.target-legend-mark {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 8px;
+  border: 1px solid #e9b982;
+  transform: rotate(45deg);
+  vertical-align: -1px;
+}
 .prism-controls { padding: 14px 2px 13px; border-bottom: 1px solid rgba(210, 226, 209, .1); }
 .prism-controls-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 .prism-controls-heading > div:first-child { display: flex; flex-direction: column; gap: 3px; }
@@ -391,6 +400,30 @@ h1 span { color: #f0a16d; }
   cursor: ew-resize;
 }
 .spectrum-adjustment input[type="range"]:focus-visible { outline: 2px solid #e9a873; outline-offset: 4px; }
+.lock-readout {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 31px;
+  margin-top: 9px;
+  padding: 5px 8px;
+  border: 1px solid rgba(220, 226, 211, .09);
+  border-radius: 2px;
+  background: rgba(5, 10, 9, .24);
+}
+.lock-readout-icon { color: #e5b87e; font-size: 13px; text-align: center; }
+.lock-readout-icon.is-open { color: #b9df9e; text-shadow: 0 0 8px rgba(185, 223, 158, .45); }
+.lock-readout-icon.is-misaligned { color: #f0a17e; }
+.lock-readout p {
+  overflow: hidden;
+  margin: 0;
+  color: #aeb8aa;
+  font: 7px/1.4 var(--mono);
+  letter-spacing: .35px;
+  text-overflow: ellipsis;
+}
+.lock-match { color: #f0c38f; font: 9px var(--mono); }
 .instrument-footer { color: #a6afa4; }
 .instrument-footer b { color: #d3c1a5; }
 .footer-check { color: #a4d2a4; }
@@ -461,6 +494,8 @@ h1 span { color: #f0a16d; }
   .world-weather { top: 14px; right: 16px; padding: 7px 8px; font-size: 7px; }
   .world-coordinate { right: 1px; bottom: 19px; font-size: 6px; }
   .lab-layout { margin-top: 18px; }
+  .spectrum-legend { height: auto; min-height: 31px; padding-top: 7px; padding-bottom: 7px; flex-wrap: wrap; row-gap: 5px; font-size: 6px; }
+  .spectrum-legend > span:last-child { margin-left: auto; }
   .spectrum-adjustments { gap: 12px; }
   .prism-controls-heading strong { font-size: 11px; }
   .spectrum-mode-button { padding-inline: 6px; }

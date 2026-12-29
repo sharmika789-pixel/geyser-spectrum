@@ -22,4 +22,4 @@ Explore the animated geothermal basin, then start a field session and identify f
 
 Focus the geothermal scene, then use the left/right arrow keys or A/D to walk the field explorer and Space to jump over rocks and hot vents. Click or tap the landscape to walk toward a location; the headlamp follows the pointer.
 
-Use the spectroscope controls to switch between emission lines and a full rainbow band, then adjust prism angle and slit width to reshape the spectrum.
+Use the spectroscope controls to switch between emission lines and a full rainbow band, then adjust prism angle and slit width to reshape the spectrum. Select an element during a session to reveal its unique absorption-lock targets; resolve and align every emission peak with at least 80% wavelength confidence to open the lock. A wide slit can merge nearby lines, and prism misalignment changes measured wavelengths.

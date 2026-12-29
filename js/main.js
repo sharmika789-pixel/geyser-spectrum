@@ -10,6 +10,11 @@
   var slitWidth = document.getElementById("slit-width");
   var slitWidthValue = document.getElementById("slit-width-value");
   var spectrumModeButtons = document.querySelectorAll("[data-spectrum-mode]");
+  var lockStatus = document.getElementById("lock-status");
+  var lockMatch = document.getElementById("lock-match");
+  var lockIcon = document.getElementById("lock-icon");
+  var calibrationLabel = document.getElementById("calibration-label");
+  var resolutionValue = document.getElementById("resolution-value");
   var answerOptions = document.getElementById("answer-options");
   var gameButton = document.getElementById("game-button");
   var gameDescription = document.getElementById("game-description");
@@ -28,6 +33,27 @@
     slitWidthValue.value = width + " PX";
     slitWidthValue.textContent = width + " PX";
     spectroscope.setSettings({ prismAngle: angle, slitWidth: width });
+    calibrationLabel.textContent = angle === 48 ? "CALIBRATION VERIFIED" : "REFERENCE DRIFT · RETURN TO 48°";
+    resolutionValue.textContent = (width * 0.22).toFixed(1) + " NM";
+    if (game.getState().active && !game.getState().answered) {
+      var selected = answerOptions.querySelector("input:checked");
+      if (selected) {
+        lockStatus.textContent = "Target armed · tune prism angle and slit for a precise match.";
+        lockMatch.textContent = "—%";
+        lockIcon.textContent = "◇";
+        lockIcon.className = "lock-readout-icon";
+      }
+    }
+  }
+
+  function setLockTarget(element) {
+    spectroscope.setTarget(element);
+    lockMatch.textContent = "—%";
+    lockIcon.textContent = "◇";
+    lockIcon.className = "lock-readout-icon";
+    lockStatus.textContent = element
+      ? element.name.toUpperCase() + " TARGET · " + element.absorption.length + " ABSORPTION MARKERS"
+      : "Select an element to reveal its absorption targets.";
   }
 
   prismAngle.addEventListener("input", updatePrismSettings);
@@ -50,8 +76,9 @@
   function showSample(sample, state) {
     sampleName.textContent = "Unknown sample " + String(state.round).padStart(2, "0");
     spectroscope.setLines(sample.lines);
+    setLockTarget(null);
     roundLabel.textContent = "ROUND " + String(state.round).padStart(2, "0") + " / " + String(state.roundLimit).padStart(2, "0");
-    gameDescription.textContent = "Read the emission lines and identify the element in this unknown sample.";
+    gameDescription.textContent = "Choose an element to reveal its absorption targets. Align them with the emission peaks to open the lock.";
     gameFeedback.textContent = "Compare the line positions, then make your call.";
     gameFeedback.className = "game-feedback";
     progressLabel.textContent = (state.roundLimit - state.round + 1) + (state.roundLimit - state.round === 0 ? " SAMPLE LEFT" : " SAMPLES LEFT");
@@ -72,19 +99,37 @@
     gameFeedback.className = "game-feedback is-correct";
     progressLabel.textContent = state.streak + " STREAK";
     answerOptions.disabled = true;
+    setLockTarget(null);
     gameButton.querySelector("span:first-child").textContent = "Run it again";
     gameButton.disabled = false;
     gameButton.removeAttribute("aria-disabled");
   }
 
-  function revealResult(result) {
+  function revealResult(result, analysis) {
     var state = result.state;
+    lockMatch.textContent = analysis.confidence + "%";
+
+    if (result.result === "misaligned") {
+      gameFeedback.textContent = "Correct element, but the lock is not aligned yet — " +
+        analysis.matched + " of " + analysis.expected + " target lines match at " + analysis.confidence +
+        "% confidence; at least " + analysis.threshold + "% is needed. Retune the prism or narrow the slit.";
+      gameFeedback.className = "game-feedback is-incorrect";
+      lockStatus.textContent = "LOCK MISALIGNED · " + analysis.matched + "/" + analysis.expected +
+        " TARGETS · NEED " + analysis.threshold + "%+";
+      lockIcon.textContent = "◈";
+      lockIcon.className = "lock-readout-icon is-misaligned";
+      return;
+    }
+
     updateScore(state);
     answerOptions.disabled = true;
     gameButton.disabled = false;
     gameButton.removeAttribute("aria-disabled");
 
     if (result.result === "correct") {
+      lockStatus.textContent = "ELEMENT LOCK OPEN · " + analysis.matched + "/" + analysis.expected + " LINES ALIGNED";
+      lockIcon.textContent = "◆";
+      lockIcon.className = "lock-readout-icon is-open";
       gameFeedback.textContent = "Correct — " + state.sample.name + " at " +
         state.sample.lines.map(function (line) { return Math.round(line.wavelength); }).join(", ") + " nm.";
       gameFeedback.className = "game-feedback is-correct";
@@ -93,6 +138,9 @@
       return;
     }
 
+    lockStatus.textContent = "LOCK REJECTED · " + analysis.matched + "/" + analysis.expected + " TARGET LINES MATCH";
+    lockIcon.textContent = "×";
+    lockIcon.className = "lock-readout-icon is-misaligned";
     gameFeedback.textContent = "Not quite. This fingerprint belongs to " + state.sample.name + ".";
     gameFeedback.className = "game-feedback is-incorrect";
     gameButton.querySelector("span:first-child").textContent =
@@ -131,11 +179,16 @@
       return;
     }
 
-    revealResult(game.submit(selected.value));
+    var target = elements.find(function (element) { return element.name === selected.value; });
+    var analysis = spectroscope.analyze(target);
+    revealResult(game.submit(selected.value, analysis.resolved), analysis);
   });
 
   answerOptions.addEventListener("change", function () {
     if (game.getState().active && !game.getState().answered) {
+      var selected = answerOptions.querySelector("input:checked");
+      var target = elements.find(function (element) { return element.name === (selected && selected.value); });
+      setLockTarget(target || null);
       gameFeedback.textContent = "Ready to check your identification.";
       gameFeedback.className = "game-feedback";
     }
