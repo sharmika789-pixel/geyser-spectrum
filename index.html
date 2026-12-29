@@ -9,12 +9,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=5">
+    <link rel="stylesheet" href="styles.css?v=6">
     <script src="js/elements.js?v=2" defer></script>
     <script src="js/geothermal-world.js?v=3" defer></script>
-    <script src="js/spectroscope.js?v=7" defer></script>
+    <script src="js/spectroscope.js?v=8" defer></script>
     <script src="js/game.js?v=6" defer></script>
-    <script src="js/main.js?v=12" defer></script>
+    <script src="js/main.js?v=13" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -153,6 +153,20 @@
               <div><p class="section-kicker">READ THE LINES</p><h2 id="game-title">Name that<br>element.</h2></div>
             </div>
             <p class="game-description" id="game-description">Practice at your own pace: identify the sample, then align one bright target to open its simple lock.</p>
+
+            <div class="lane-locks" id="lane-locks" aria-label="Independent spectral lane locks" hidden>
+              <div class="lane-lock" id="lane-lock-one">
+                <span>LANE 01 · COOL CURRENT</span>
+                <strong id="lane-one-state">WAITING</strong>
+                <small id="lane-one-count">— / — LINES</small>
+              </div>
+              <div class="lane-lock" id="lane-lock-two">
+                <span>LANE 02 · WARM CURRENT</span>
+                <strong id="lane-two-state">WAITING</strong>
+                <small id="lane-two-count">— / — LINES</small>
+              </div>
+              <p class="lane-sync-status" id="lane-sync-status" role="status" aria-live="polite">Match both independent patterns to synchronize the lock.</p>
+            </div>
 
             <fieldset class="answer-options" id="answer-options" disabled>
               <legend>THE SPECTRUM BELONGS TO…</legend>

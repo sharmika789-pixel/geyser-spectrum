@@ -22,7 +22,7 @@ Explore the animated geothermal basin, then choose a mode and identify five unkn
 
 Level 1 is complete after five samples with at least three locks opened; three missed samples end the run. Correct locks start at 100 points, with combos multiplying awards. Wins earn a Bronze Field Observer badge, Silver Spectrum Scout at 500 points, or Gold Prism Master at 800 points. Both outcome screens include a full level restart.
 
-Split Lane mode layers two parallel geothermal routes and drifting steam into the field scene. It gives 60 seconds per sample and asks you to identify each element by aligning its two strongest spectral targets. Its countdown warnings are deliberately gentler than Field Challenge.
+Split Lane mode layers two parallel geothermal routes and drifting steam into the field scene. It gives 60 seconds per sample and splits each element’s full absorption pattern between two independently evaluated lanes. Both lane patterns must be aligned together to synchronize the lock. Consecutive synchronized locks use the existing combo score multiplier and award bonus time; its countdown warnings are gentler than Field Challenge.
 
 The session HUD tracks the countdown, score, correct-answer combo, misses, current level, and sample progress.
 

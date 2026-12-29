@@ -115,6 +115,34 @@ h1 span { color: var(--green); }
 .game-heading .section-kicker { margin-bottom: 2px; }
 .game-heading h2 { margin: 0; font: 600 24px/.98 var(--display); letter-spacing: -.9px; }
 .game-description { min-height: 37px; margin: 8px 0 17px; max-width: 255px; color: #68756b; font-size: 11px; line-height: 1.55; }
+.lane-locks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: -7px 0 12px;
+}
+.lane-locks[hidden] { display: none; }
+.lane-lock {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid rgba(220, 226, 211, .13);
+  border-radius: 3px;
+  background: rgba(5, 10, 9, .24);
+}
+.lane-lock > span, .lane-lock > small { color: #9ba99c; font: 6px var(--mono); letter-spacing: .35px; }
+.lane-lock > strong { color: #ddc59f; font: 600 8px var(--mono); letter-spacing: .3px; }
+.lane-lock:first-child > strong { color: #94d7cc; }
+.lane-lock.is-matched { border-color: rgba(133, 205, 169, .42); background: rgba(80, 144, 108, .11); }
+.lane-lock.is-matched > strong { color: #bde4ad; }
+.lane-sync-status {
+  grid-column: 1 / -1;
+  margin: 1px 0 0;
+  color: #aab8a9;
+  font: 6px/1.45 var(--mono);
+  letter-spacing: .25px;
+}
 .answer-options { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .answer-options legend { margin-bottom: 8px; color: #727e73; font-size: 7px; }
 .answer-option { position: relative; display: flex; height: 34px; padding: 0 10px; align-items: center; gap: 9px; border: 1px solid #d7dfd3; background: rgba(249, 250, 245, .62); border-radius: 3px; color: #3e4c41; font-size: 10px; cursor: pointer; transition: border-color .15s ease, background .15s ease; }

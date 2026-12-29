@@ -114,10 +114,11 @@
             return;
           }
           var notchWidth = Math.max(2, settings.slitWidth * 0.32 * scale);
+          var laneColor = line.lane === 0 ? "#8bded1" : line.lane === 1 ? "#efb77e" : "#f4c184";
           context.globalAlpha = 0.36 + line.intensity * 0.48;
           context.fillStyle = "#071015";
           context.fillRect(targetX - notchWidth / 2, bandCenter - bandHeight * 0.68, notchWidth, bandHeight * 1.36);
-          context.fillStyle = "rgba(239, 188, 127, 0.6)";
+          context.fillStyle = laneColor;
           context.fillRect(targetX - 0.55 * scale, bandCenter - bandHeight * 0.68, Math.max(1, scale), bandHeight * 1.36);
         });
         context.globalAlpha = 1;
@@ -180,7 +181,11 @@
           if (x < plot.left || x > plot.right) {
             return;
           }
-          context.strokeStyle = "rgba(241, 187, 126, 0.36)";
+          var laneGuideColor = line.lane === 0
+            ? "rgba(139, 222, 209, 0.38)"
+            : line.lane === 1 ? "rgba(239, 183, 126, 0.38)" : "rgba(241, 187, 126, 0.36)";
+          var laneMarkerColor = line.lane === 0 ? "#8bded1" : line.lane === 1 ? "#efb77e" : "#f4c184";
+          context.strokeStyle = laneGuideColor;
           context.lineWidth = 1;
           context.setLineDash([2 * scale, 3 * scale]);
           context.beginPath();
@@ -188,7 +193,7 @@
           context.lineTo(x, bandCenter - bandHeight * 0.8);
           context.stroke();
           context.setLineDash([]);
-          context.fillStyle = "#f4c184";
+          context.fillStyle = laneMarkerColor;
           context.beginPath();
           context.moveTo(x, plot.top + 3 * scale);
           context.lineTo(x + 3.2 * scale, plot.top + 7 * scale);
@@ -281,26 +286,21 @@
       setTarget: function (element) {
         target = element || null;
         canvas.setAttribute("aria-label", target
-          ? "Emission spectrum with " + lines.length + " observed lines and " + target.absorption.length + " absorption targets for " + target.name + "."
+          ? "Emission spectrum with " + lines.length + " observed lines and " + target.absorption.length +
+            " absorption targets" + (target.lanes ? " across two independent lanes" : "") + " for " + target.name + "."
           : "Emission spectrum with " + lines.length + " observed spectral lines.");
         draw();
       },
       analyze: function (element, options) {
-        var referenceLines = element && element.lines;
+        var targetedLines = options && Array.isArray(options.targetLines) ? options.targetLines : null;
+        var referenceLines = targetedLines || element && element.lines;
         var observationLines = lines;
         var singleTarget = !!(options && options.singleTarget);
-        var targetCount = options && typeof options.targetCount === "number"
-          ? Math.max(1, Math.floor(options.targetCount))
-          : null;
         if (singleTarget && Array.isArray(referenceLines) && referenceLines.length > 0) {
           var strongestReference = referenceLines.reduce(function (strongest, line) {
             return line.intensity > strongest.intensity ? line : strongest;
           });
           referenceLines = [strongestReference];
-        } else if (targetCount !== null && Array.isArray(referenceLines)) {
-          referenceLines = referenceLines.slice().sort(function (first, second) {
-            return second.intensity - first.intensity;
-          }).slice(0, targetCount);
         }
         if (!Array.isArray(referenceLines) || referenceLines.length === 0 || observationLines.length === 0) {
           return {
@@ -343,11 +343,11 @@
           observed = [observed.reduce(function (strongest, line) {
             return line.intensity > strongest.intensity ? line : strongest;
           })];
-        } else if (targetCount !== null) {
-          observed = observed.slice().sort(function (first, second) {
-            return second.intensity - first.intensity;
-          }).slice(0, targetCount).sort(function (first, second) {
-            return first.wavelength - second.wavelength;
+        } else if (targetedLines) {
+          observed = observed.filter(function (line) {
+            return referenceLines.some(function (referenceLine) {
+              return Math.abs(line.wavelength - referenceLine.wavelength) <= tolerance;
+            });
           });
         }
 
@@ -391,7 +391,7 @@
           return error !== null;
         });
         var matched = errors.length;
-        var precision = matched / observed.length;
+        var precision = observed.length ? matched / observed.length : 0;
         var recall = matched / referenceLines.length;
         var fScore = precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
         var averageError = matched === 0 ? tolerance : errors.reduce(function (sum, error) { return sum + error; }, 0) / matched;
