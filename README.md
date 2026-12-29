@@ -1,6 +1,6 @@
 # Geyser Spectrum
 
-A responsive, dependency-free spectroscope lab and sample-identification game built with HTML, CSS, JavaScript, and the Canvas 2D API.
+A responsive, dependency-free geothermal world and spectroscope lab built with HTML, CSS, JavaScript, and the Canvas 2D API.
 
 ## Run locally
 
@@ -10,6 +10,7 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 
 - `index.html` — semantic page structure and accessible controls
 - `styles.css` — responsive layout, components, and visual system
+- `js/geothermal-world.js` — animated volcanic landscape, geysers, steam, lava, and lightning
 - `js/elements.js` — reference emission-line data
 - `js/spectroscope.js` — responsive Canvas 2D spectrum renderer
 - `js/game.js` — standalone game state and scoring
@@ -17,4 +18,4 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 
 ## Game
 
-Start a field session and identify five unknown Hydrogen, Helium, or Neon samples from their emission lines. Correct answers earn points, with a streak bonus for consecutive correct identifications.
+Explore the animated geothermal basin, then start a field session and identify five unknown Hydrogen, Helium, or Neon samples from their emission lines. Correct answers earn points, with a streak bonus for consecutive correct identifications.

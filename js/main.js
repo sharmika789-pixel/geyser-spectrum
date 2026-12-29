@@ -2,6 +2,7 @@
   "use strict";
 
   var elements = window.SpectrumElements;
+  window.GeothermalWorld.create(document.getElementById("world-canvas"));
   var game = window.SpectrumGame.create(elements, 5);
   var spectroscope = window.Spectroscope.create(document.getElementById("spectrum-canvas"));
   var answerOptions = document.getElementById("answer-options");
