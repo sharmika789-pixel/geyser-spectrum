@@ -9,12 +9,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=11">
+    <link rel="stylesheet" href="styles.css?v=12">
     <script src="js/elements.js?v=4" defer></script>
-    <script src="js/geothermal-world.js?v=7" defer></script>
+    <script src="js/geothermal-world.js?v=8" defer></script>
     <script src="js/spectroscope.js?v=11" defer></script>
     <script src="js/game.js?v=11" defer></script>
-    <script src="js/main.js?v=18" defer></script>
+    <script src="js/main.js?v=19" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -131,6 +131,10 @@
                 data-level-select="3" aria-pressed="false" aria-label="Level 3 locked" disabled>
                 <span>LEVEL 3</span><small id="level-three-access" data-level-access="3">LOCKED</small>
               </button>
+              <button class="level-step level-step-future level-step-final" id="level-four-status" type="button"
+                data-level-select="4" aria-pressed="false" aria-label="Level 4 locked" disabled>
+                <span>LEVEL 4</span><small id="level-four-access" data-level-access="4">LOCKED</small>
+              </button>
             </div>
             <p class="progress-save-status" id="progress-save-status" role="status" aria-live="polite"></p>
             <div class="level-objectives" aria-label="Current level objectives">
@@ -232,6 +236,11 @@
               <div class="level-unlock-notice" id="level-unlock-notice" hidden>
                 <span id="level-unlock-kicker">NEXT LEVEL UNLOCKED</span>
                 <strong id="level-unlock-title"></strong>
+              </div>
+              <div class="finale-sequence" id="finale-sequence" aria-label="Final sequence" hidden>
+                <span>01 / THE GEYSERS REACH THEIR PEAK</span>
+                <span>02 / TWIN SPECTRA COLLIDE</span>
+                <span>03 / THE CALDERA FALLS SILENT</span>
               </div>
               <div class="level-reward" id="level-reward">
                 <span>REWARD EARNED</span>

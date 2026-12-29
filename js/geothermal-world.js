@@ -278,6 +278,22 @@
       context.restore();
     }
 
+    function drawFinaleAtmosphere(elapsed) {
+      if (environment !== "finale") {
+        return;
+      }
+      var intensity = reducedMotion ? 0.2 : 0.14 + (Math.sin(elapsed * 0.004) + 1) * 0.09;
+      var glow = context.createRadialGradient(
+        width * 0.8, height * 0.35, 0,
+        width * 0.8, height * 0.35, width * 0.55
+      );
+      glow.addColorStop(0, "rgba(255, 219, 143, " + intensity + ")");
+      glow.addColorStop(0.38, "rgba(244, 112, 73, " + (intensity * 0.48) + ")");
+      glow.addColorStop(1, "rgba(244, 112, 73, 0)");
+      context.fillStyle = glow;
+      context.fillRect(0, 0, width, height);
+    }
+
     function getVentState(vent, elapsed) {
       var cyclePosition = elapsed / eruptionPeriod + vent.offset;
       var phase = cyclePosition % 1;
@@ -1173,6 +1189,7 @@
       vignette.addColorStop(1, "rgba(4, 10, 12, 0.34)");
       context.fillStyle = vignette;
       context.fillRect(0, 0, width, height);
+      drawFinaleAtmosphere(elapsed);
     }
 
     function animate(now) {
@@ -1251,7 +1268,9 @@
         draw(performance.now());
       },
       setEnvironment: function (nextEnvironment) {
-        environment = nextEnvironment === "split-lane" ? "split-lane" : "basin";
+        environment = nextEnvironment === "split-lane" || nextEnvironment === "finale"
+          ? nextEnvironment
+          : "basin";
         if (reducedMotion) {
           draw(performance.now());
         } else {
