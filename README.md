@@ -6,6 +6,9 @@ A responsive, dependency-free geothermal world and spectroscope lab built with H
 
 Open `index.html` in a modern browser, or serve the project directory with any static web server.
 
+For a guided walkthrough of the architecture, spectral matching, level
+configuration, controls, and development workflow, see [TUTORIAL.md](./TUTORIAL.md).
+
 ## Project structure
 
 - `index.html` — semantic page structure and accessible controls
@@ -40,3 +43,16 @@ Original Web Audio ambience and synthesized effects play after the first user in
 Focus the geothermal scene, then use the left/right arrow keys or A/D to walk the field explorer and Space to jump. Rotating vent rings telegraph staggered eruptions that temporarily block the ground route; jump over an active plume or wait for it to cool. Moving, spinning slag rocks cross the jump path. Collisions knock the explorer back and, during an active sample, cost five seconds. Click or tap the landscape to walk toward a location; the headlamp follows the pointer.
 
 Use the spectroscope controls to switch between emission lines and a full rainbow band, then adjust incident light angle, prism angle, and slit width to reshape the spectrum. Select an element during a session to reveal its unique absorption-lock targets; align every emission peak with at least 80% wavelength confidence in Levels 1–2, 90% in Level 3, and 95% in the final level. A wide slit can merge nearby lines, while angle and prism misalignment shift the measured wavelengths.
+
+## Test
+
+Run the game-state unit tests and JavaScript syntax checks with Node.js:
+
+```powershell
+node --test tests/game.test.js
+node --check js/game.js
+```
+
+The detailed [development tutorial](./TUTORIAL.md) includes the full syntax
+check list and a browser regression checklist for the campaign, controls,
+responsive layout, audio, and result screens.
