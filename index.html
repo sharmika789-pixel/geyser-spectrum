@@ -13,8 +13,8 @@
     <script src="js/elements.js?v=2" defer></script>
     <script src="js/geothermal-world.js" defer></script>
     <script src="js/spectroscope.js?v=4" defer></script>
-    <script src="js/game.js?v=2" defer></script>
-    <script src="js/main.js?v=4" defer></script>
+    <script src="js/game.js?v=3" defer></script>
+    <script src="js/main.js?v=5" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -107,6 +107,32 @@
 
           <aside class="game-card" aria-labelledby="game-title">
             <div class="game-topline"><span>FIELD CHALLENGE</span><span class="round-label" id="round-label">READY</span></div>
+            <div class="game-hud" aria-label="Session dashboard">
+              <div class="hud-stat timer-stat">
+                <span class="hud-label">TIME / 30S</span>
+                <strong class="hud-value" id="timer-value" role="timer" aria-label="Thirty-second per-sample countdown" aria-live="off">00:30</strong>
+                <span class="hud-meter"><span id="timer-bar"></span></span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-label">SCORE</span>
+                <strong class="hud-value" id="hud-score">0000</strong>
+                <span class="hud-caption">POINTS</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-label">COMBO</span>
+                <strong class="hud-value" id="hud-combo">×0</strong>
+                <span class="hud-caption">STREAK</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-label">LEVEL</span>
+                <strong class="hud-value" id="hud-level">01</strong>
+                <span class="hud-caption">OF 05</span>
+              </div>
+            </div>
+            <div class="hud-progress">
+              <div class="hud-progress-label"><span>FIELD PROGRESS</span><span id="hud-progress-label">0 / 5 SAMPLES READ</span></div>
+              <div class="hud-progress-track" id="session-progress" role="progressbar" aria-label="Field session progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="session-progress-bar"></span></div>
+            </div>
             <div class="game-heading">
               <span class="challenge-icon" aria-hidden="true"><span></span><span></span><span></span></span>
               <div><p class="section-kicker">READ THE LINES</p><h2 id="game-title">Name that<br>element.</h2></div>

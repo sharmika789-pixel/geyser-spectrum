@@ -15,6 +15,19 @@
   var lockIcon = document.getElementById("lock-icon");
   var calibrationLabel = document.getElementById("calibration-label");
   var resolutionValue = document.getElementById("resolution-value");
+  var timerValue = document.getElementById("timer-value");
+  var timerBar = document.getElementById("timer-bar");
+  var timerStat = document.querySelector(".timer-stat");
+  var hudScore = document.getElementById("hud-score");
+  var hudCombo = document.getElementById("hud-combo");
+  var hudLevel = document.getElementById("hud-level");
+  var progressLabelHud = document.getElementById("hud-progress-label");
+  var sessionProgress = document.getElementById("session-progress");
+  var sessionProgressBar = document.getElementById("session-progress-bar");
+  var roundTimer = 0;
+  var roundDeadline = 0;
+  var advanceTimeout = 0;
+  var ROUND_DURATION_SECONDS = 30;
   var answerOptions = document.getElementById("answer-options");
   var gameButton = document.getElementById("game-button");
   var gameDescription = document.getElementById("game-description");
@@ -71,9 +84,89 @@
 
   function updateScore(state) {
     scoreDisplay.textContent = String(state.score).padStart(2, "0") + " PTS";
+    hudScore.textContent = String(state.score).padStart(4, "0");
+    hudCombo.textContent = "×" + (state.streak || 0);
+    hudCombo.classList.toggle("is-combo", state.streak >= 2);
+  }
+
+  function updateProgress(state) {
+    var completed = state.round - (state.answered ? 0 : 1);
+    completed = Math.max(0, Math.min(state.roundLimit, completed));
+    hudLevel.textContent = String(Math.max(1, state.round)).padStart(2, "0");
+    progressLabelHud.textContent = completed + " / " + state.roundLimit + " SAMPLES COMPLETE";
+    sessionProgress.setAttribute("aria-valuenow", String(completed));
+    sessionProgressBar.style.width = (completed / state.roundLimit * 100) + "%";
+  }
+
+  function stopRoundTimer() {
+    if (roundTimer) {
+      window.clearInterval(roundTimer);
+      roundTimer = 0;
+    }
+    roundDeadline = 0;
+  }
+
+  function updateTimer() {
+    if (!roundDeadline) {
+      return;
+    }
+    var remaining = Math.max(0, roundDeadline - Date.now());
+    var seconds = Math.ceil(remaining / 1000);
+    timerValue.textContent = "00:" + String(seconds).padStart(2, "0");
+    timerBar.style.width = (remaining / (ROUND_DURATION_SECONDS * 1000) * 100) + "%";
+    timerStat.classList.toggle("is-low", seconds <= 10 && seconds > 5);
+    timerStat.classList.toggle("is-critical", seconds <= 5);
+    if (remaining <= 0) {
+      stopRoundTimer();
+      expireRound();
+    }
+  }
+
+  function startRoundTimer() {
+    stopRoundTimer();
+    window.clearTimeout(advanceTimeout);
+    advanceTimeout = 0;
+    roundDeadline = Date.now() + ROUND_DURATION_SECONDS * 1000;
+    timerValue.textContent = "00:30";
+    timerBar.style.width = "100%";
+    timerStat.classList.remove("is-low", "is-critical");
+    roundTimer = window.setInterval(updateTimer, 100);
+  }
+
+  function advanceRound() {
+    var state = game.getState();
+    if (!state.active || !state.answered) {
+      return;
+    }
+    var next = game.next();
+    if (next.done) {
+      showFinished(next.state);
+    } else {
+      showSample(next.sample, next.state);
+    }
+  }
+
+  function expireRound() {
+    var result = game.timeout();
+    if (result.result !== "timed_out") {
+      return;
+    }
+    answerOptions.disabled = true;
+    gameButton.disabled = true;
+    gameButton.setAttribute("aria-disabled", "true");
+    gameFeedback.textContent = "Time’s up — " + result.state.sample.name + " was missed. Moving to the next sample.";
+    gameFeedback.className = "game-feedback is-incorrect";
+    lockStatus.textContent = "TIME EXPIRED · COMBO RESET";
+    lockMatch.textContent = "MISS";
+    lockIcon.textContent = "◈";
+    lockIcon.className = "lock-readout-icon is-misaligned";
+    updateScore(result.state);
+    updateProgress(result.state);
+    advanceTimeout = window.setTimeout(advanceRound, 1300);
   }
 
   function showSample(sample, state) {
+    stopRoundTimer();
     sampleName.textContent = "Unknown sample " + String(state.round).padStart(2, "0");
     spectroscope.setLines(sample.lines);
     setLockTarget(null);
@@ -87,9 +180,13 @@
     gameButton.querySelector("span:first-child").textContent = "Check identification";
     gameButton.disabled = false;
     gameButton.removeAttribute("aria-disabled");
+    updateScore(state);
+    updateProgress(state);
+    startRoundTimer();
   }
 
   function showFinished(state) {
+    stopRoundTimer();
     sessionFinished = true;
     sampleName.textContent = "Session complete";
     spectroscope.setLines([]);
@@ -100,6 +197,11 @@
     progressLabel.textContent = state.streak + " STREAK";
     answerOptions.disabled = true;
     setLockTarget(null);
+    updateScore(state);
+    updateProgress(state);
+    timerValue.textContent = "00:00";
+    timerBar.style.width = "0%";
+    timerStat.classList.remove("is-low", "is-critical");
     gameButton.querySelector("span:first-child").textContent = "Run it again";
     gameButton.disabled = false;
     gameButton.removeAttribute("aria-disabled");
@@ -121,7 +223,9 @@
       return;
     }
 
+    stopRoundTimer();
     updateScore(state);
+    updateProgress(state);
     answerOptions.disabled = true;
     gameButton.disabled = false;
     gameButton.removeAttribute("aria-disabled");
@@ -163,12 +267,7 @@
     }
 
     if (state.answered) {
-      var next = game.next();
-      if (next.done) {
-        showFinished(next.state);
-      } else {
-        showSample(next.sample, next.state);
-      }
+      advanceRound();
       return;
     }
 

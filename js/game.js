@@ -58,6 +58,16 @@
       return { result: "incorrect", state: getState() };
     }
 
+    function timeout() {
+      if (!state.active || state.answered || !state.sample) {
+        return { result: "unavailable", state: getState() };
+      }
+
+      state.answered = true;
+      state.streak = 0;
+      return { result: "timed_out", state: getState() };
+    }
+
     function next() {
       if (!state.active || !state.answered) {
         return { done: false, sample: state.sample, state: getState() };
@@ -82,7 +92,7 @@
       };
     }
 
-    return Object.freeze({ start: start, submit: submit, next: next, getState: getState });
+    return Object.freeze({ start: start, submit: submit, timeout: timeout, next: next, getState: getState });
   }
 
   window.SpectrumGame = Object.freeze({ create: createGame });
