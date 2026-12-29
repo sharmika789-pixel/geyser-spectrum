@@ -163,7 +163,9 @@ adding timers that continue in the background.
 ## 8. Build the interface, audio, and result flow
 
 Use semantic HTML controls for player choices and keep their state visible
-through labels, status messages, and the HUD. `main.js` updates the score,
+through labels, status messages, and the HUD. The opening menu exposes the
+mode selector before a run begins; it stays synchronized with the field-lab
+selector and is disabled during an active run. `main.js` updates the score,
 combo, sample progress, timer, and accessibility text from the game state.
 Level outcomes are rendered by `showLevelResult`; keep win/loss requirements,
 unlock notices, rewards, restart actions, and finale presentation consistent

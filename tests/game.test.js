@@ -3,12 +3,18 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
+const previousWindow = global.window;
 global.window = {};
 require("../js/game.js");
 
 const elements = ["Hydrogen", "Helium", "Neon", "Sodium", "Oxygen", "Calcium"]
   .map(name => ({ name }));
 const createGame = global.window.SpectrumGame.create;
+if (previousWindow === undefined) {
+  delete global.window;
+} else {
+  global.window = previousWindow;
+}
 
 function rules(overrides = {}) {
   return Object.assign({

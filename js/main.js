@@ -21,6 +21,8 @@
   var menuResumeButton = document.getElementById("menu-resume-button");
   var menuStartLabels = document.querySelectorAll("[data-menu-start-label]");
   var menuProgressNote = document.getElementById("menu-progress-note");
+  var menuModeNote = document.getElementById("menu-mode-note");
+  var menuGameModeButtons = document.querySelectorAll("[data-menu-game-mode]");
   var menuPauseCopy = document.getElementById("menu-pause-copy");
   var pausePrimaryButton = document.querySelector(
     '[data-menu-view="pause"] [data-menu-action="resume"]'
@@ -312,6 +314,14 @@
       return;
     }
     var action = target.getAttribute("data-menu-action");
+    var selectedMode = target.getAttribute("data-menu-game-mode");
+    if (selectedMode) {
+      if (!game.getState().active) {
+        gameMode = selectedMode;
+        updateGameModePresentation();
+      }
+      return;
+    }
     if (action === "start" || action === "restart") {
       closeMenu();
       restartLevel();
@@ -462,6 +472,14 @@
       button.disabled = disabled ||
         (currentLevel === 4 && button.getAttribute("data-game-mode") !== "split-lane");
     });
+    menuGameModeButtons.forEach(function (button) {
+      var mode = button.getAttribute("data-menu-game-mode");
+      var selected = mode === gameMode;
+      button.disabled = disabled || (currentLevel === 4 && mode !== "split-lane");
+      button.classList.toggle("is-active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    menuModeNote.textContent = gameModeNote.textContent;
     updateLevelSelection();
   }
 

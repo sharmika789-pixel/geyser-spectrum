@@ -1199,7 +1199,51 @@ body.menu-open { overflow: hidden; }
 .menu-secondary-button:focus-visible,
 .menu-feature-button:focus-visible,
 .menu-level-card:focus-visible,
+.menu-mode-button:focus-visible,
 .menu-pause-option:focus-visible { outline: 2px solid #f2b784; outline-offset: 3px; }
+.menu-mode-section {
+  margin-top: 21px;
+  padding: 10px 11px 11px;
+  border: 1px solid rgba(207, 225, 207, .13);
+  border-radius: 3px;
+  background: rgba(206, 226, 207, .025);
+}
+.menu-mode-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+  color: #d4aa81;
+  font: 6px var(--mono);
+  letter-spacing: .55px;
+}
+.menu-mode-heading > span:last-child { color: #91a095; text-align: right; }
+.menu-mode-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.menu-mode-button {
+  display: flex;
+  min-height: 37px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid rgba(207, 225, 207, .15);
+  border-radius: 3px;
+  background: rgba(210, 226, 206, .035);
+  color: #c7d3c6;
+  cursor: pointer;
+  font: 6px var(--mono);
+  letter-spacing: .35px;
+  transition: border-color .18s ease, background .18s ease, color .18s ease;
+}
+.menu-mode-button small { color: #829286; font: 5px var(--mono); letter-spacing: .45px; }
+.menu-mode-button:hover:not(:disabled) { border-color: rgba(207, 225, 207, .45); color: #f1f1e6; }
+.menu-mode-button.is-active { border-color: rgba(179, 212, 157, .55); background: rgba(156, 195, 140, .12); color: #d8e8c8; }
+.menu-mode-button[data-menu-game-mode="challenge"].is-active { border-color: rgba(232, 187, 139, .48); background: rgba(232, 174, 119, .1); color: #f2cfaa; }
+.menu-mode-button[data-menu-game-mode="split-lane"].is-active { border-color: rgba(120, 218, 204, .5); background: rgba(93, 186, 174, .1); color: #bfe9dc; }
+.menu-mode-button:disabled { cursor: not-allowed; opacity: .48; }
 .menu-feature-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 27px; }
 .menu-feature-button {
   display: grid;
@@ -1375,6 +1419,7 @@ body.menu-open { overflow: hidden; }
   .menu-primary-button,
   .menu-secondary-button,
   .menu-feature-button,
-  .menu-level-card { transition: none; }
+  .menu-level-card,
+  .menu-mode-button { transition: none; }
   .menu-view.is-entering { animation: none; }
 }
