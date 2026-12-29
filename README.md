@@ -11,8 +11,8 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 - `index.html` — semantic page structure and accessible controls
 - `styles.css` — responsive layout, components, and visual system
 - `js/geothermal-world.js` — animated volcanic landscape with giant geysers, glowing magma, drifting embers, steam, and lightning
-- `js/elements.js` — reference emission-line data
-- `js/spectroscope.js` — responsive Canvas 2D spectrum renderer with adjustable prism dispersion and slit width
+- `js/elements.js` — six elemental emission/absorption fingerprints and advanced beam-angle calibrations
+- `js/spectroscope.js` — responsive Canvas 2D spectrum renderer with adjustable incident angle, prism dispersion, and slit width
 - `js/game.js` — standalone game state and scoring
 - `js/main.js` — connects game state, interface, and instrument
 
@@ -22,7 +22,9 @@ Explore the animated geothermal basin, then choose a mode and identify the unkno
 
 Level 1 is complete after five samples with at least three locks opened; three missed samples end the run. Correct locks start at 100 points, with combos multiplying awards. Wins earn a Bronze Field Observer badge, Silver Spectrum Scout at 500 points, or Gold Prism Master at 800 points.
 
-Winning Level 1 unlocks Level 2. It has six samples, requires four locks opened, allows two missed samples, awards 150 base points per lock, and increases geyser pressure cycles to 12 seconds. Its victory unlocks Level 3 as a progress milestone; Level 3 gameplay is not available yet. Level unlocks are saved in browser local storage. Both levels include a restart option.
+Winning Level 1 unlocks Level 2. It has six samples, requires four locks opened, allows two missed samples, awards 150 base points per lock, and increases geyser pressure cycles to 12 seconds.
+
+Level 2 unlocks Level 3: an eight-sample advanced run requiring five locks, with six possible elements, 200 base points per lock, and nine-second geyser cycles. Each Level 3 lock is a three-step puzzle: identify the full emission fingerprint, calibrate the incident beam angle, then align every absorption line. Use Split Lane mode to synchronize the pattern across both lanes. Level unlocks are saved in browser local storage; all levels include a restart option.
 
 Split Lane mode layers two parallel geothermal routes and drifting steam into the field scene. It gives 60 seconds per sample and splits each element’s full absorption pattern between two independently evaluated lanes. Both lane patterns must be aligned together to synchronize the lock. Consecutive synchronized locks use the existing combo score multiplier and award bonus time; its countdown warnings are gentler than Field Challenge.
 
@@ -30,4 +32,4 @@ The session HUD tracks the countdown, score, correct-answer combo, misses, curre
 
 Focus the geothermal scene, then use the left/right arrow keys or A/D to walk the field explorer and Space to jump. Vents build pressure, erupt in staggered cycles, and temporarily block the ground route; jump over an active plume or wait for it to cool. Eruption collisions knock the explorer back, flash a hazard effect, and show a brief alert. Click or tap the landscape to walk toward a location; the headlamp follows the pointer.
 
-Use the spectroscope controls to switch between emission lines and a full rainbow band, then adjust prism angle and slit width to reshape the spectrum. Select an element during a session to reveal its unique absorption-lock targets; resolve and align every emission peak with at least 80% wavelength confidence to open the lock. A wide slit can merge nearby lines, and prism misalignment changes measured wavelengths.
+Use the spectroscope controls to switch between emission lines and a full rainbow band, then adjust incident light angle, prism angle, and slit width to reshape the spectrum. Select an element during a session to reveal its unique absorption-lock targets; resolve and align every emission peak with at least 80% wavelength confidence to open the lock. A wide slit can merge nearby lines, while angle and prism misalignment shift the measured wavelengths.

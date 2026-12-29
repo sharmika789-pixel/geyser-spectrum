@@ -49,7 +49,8 @@
     }
 
     var lines = [];
-    var settings = { prismAngle: 48, slitWidth: 7, mode: "bands" };
+    var settings = { prismAngle: 48, slitWidth: 7, lightAngle: 48, mode: "bands" };
+    var sampleIncidentAngle = 48;
     var target = null;
     var resizeObserver;
 
@@ -79,6 +80,7 @@
 
       var centerWavelength = (MIN_WAVELENGTH + MAX_WAVELENGTH) / 2;
       var plotCenter = (plot.left + plot.right) / 2;
+      var incidenceShift = (settings.lightAngle - sampleIncidentAngle) * 0.45;
       var dispersion = 0.75 + (settings.prismAngle - 20) / 50 * 0.45;
       var calibratedDispersion = 0.75 + (48 - 20) / 50 * 0.45;
       var spread = (plot.right - plot.left) * dispersion;
@@ -88,7 +90,7 @@
           (MAX_WAVELENGTH - MIN_WAVELENGTH) * calibratedSpread;
       };
       var observedXFor = function (wavelength) {
-        return plotCenter + (wavelength - centerWavelength) /
+        return plotCenter + (wavelength + incidenceShift - centerWavelength) /
           (MAX_WAVELENGTH - MIN_WAVELENGTH) * spread;
       };
 
@@ -218,7 +220,7 @@
       lines.forEach(function (line, index) {
         var x = observedXFor(line.wavelength);
         var intensity = Math.max(0.2, Math.min(1, line.intensity));
-        var color = wavelengthColor(line.wavelength);
+        var color = wavelengthColor(line.wavelength + incidenceShift);
         var lineHeight = (plot.bottom - plot.top) * (0.48 + intensity * 0.38);
         var center = plot.top + (plot.bottom - plot.top) * (0.67 + (index % 2) * 0.03);
         if (x < plot.left || x > plot.right) {
@@ -266,14 +268,22 @@
     draw();
 
     return {
-      setLines: function (nextLines) {
+      setLines: function (nextLines, incidentAngle) {
+        if (incidentAngle !== undefined && (!Number.isFinite(incidentAngle) ||
+            incidentAngle < 20 || incidentAngle > 70)) {
+          throw new Error("The sample incident angle must be between 20 and 70 degrees.");
+        }
         lines = Array.isArray(nextLines) ? nextLines.slice() : [];
+        sampleIncidentAngle = incidentAngle === undefined ? 48 : incidentAngle;
         canvas.setAttribute("aria-label", "Emission spectrum with " + lines.length + " observed spectral lines.");
         draw();
       },
       setSettings: function (nextSettings) {
         if (typeof nextSettings.prismAngle === "number") {
           settings.prismAngle = Math.max(20, Math.min(70, nextSettings.prismAngle));
+        }
+        if (typeof nextSettings.lightAngle === "number") {
+          settings.lightAngle = Math.max(20, Math.min(70, nextSettings.lightAngle));
         }
         if (typeof nextSettings.slitWidth === "number") {
           settings.slitWidth = Math.max(2, Math.min(16, nextSettings.slitWidth));
@@ -319,11 +329,12 @@
         var currentDispersion = 0.75 + (settings.prismAngle - 20) / 50 * 0.45;
         var calibratedDispersion = 0.75 + (48 - 20) / 50 * 0.45;
         var ratio = currentDispersion / calibratedDispersion;
+        var incidenceShift = (settings.lightAngle - sampleIncidentAngle) * 0.45;
         var resolution = settings.slitWidth * 0.22;
         var tolerance = Math.max(0.5, 1.8 - settings.slitWidth * 0.065);
         var observed = observationLines.map(function (line) {
           return {
-            wavelength: centerWavelength + (line.wavelength - centerWavelength) * ratio,
+            wavelength: centerWavelength + (line.wavelength - centerWavelength) * ratio + incidenceShift,
             intensity: line.intensity
           };
         }).sort(function (first, second) {

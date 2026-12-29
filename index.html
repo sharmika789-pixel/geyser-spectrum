@@ -9,12 +9,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=9">
-    <script src="js/elements.js?v=2" defer></script>
+    <link rel="stylesheet" href="styles.css?v=11">
+    <script src="js/elements.js?v=4" defer></script>
     <script src="js/geothermal-world.js?v=6" defer></script>
-    <script src="js/spectroscope.js?v=8" defer></script>
-    <script src="js/game.js?v=8" defer></script>
-    <script src="js/main.js?v=15" defer></script>
+    <script src="js/spectroscope.js?v=10" defer></script>
+    <script src="js/game.js?v=10" defer></script>
+    <script src="js/main.js?v=17" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -91,6 +91,11 @@
                   <span class="adjustment-label">SLIT WIDTH <output id="slit-width-value" for="slit-width">7 PX</output></span>
                   <input id="slit-width" type="range" min="2" max="16" value="7" step="1">
                 </label>
+                <label class="spectrum-adjustment spectrum-adjustment-beam" id="light-angle-control"
+                  for="incident-angle" hidden>
+                  <span class="adjustment-label">INCIDENT LIGHT ANGLE <output id="incident-angle-value" for="incident-angle">48°</output></span>
+                  <input id="incident-angle" type="range" min="20" max="70" value="48" step="1" disabled>
+                </label>
               </div>
               <div class="lock-readout">
                 <span class="lock-readout-icon" id="lock-icon" aria-hidden="true">◇</span>
@@ -122,9 +127,10 @@
               <button class="level-step" type="button" data-level-select="2" aria-pressed="false" disabled>
                 <span>LEVEL 2</span><small data-level-access="2">LOCKED</small>
               </button>
-              <div class="level-step level-step-future" id="level-three-status" aria-label="Level 3 locked">
-                <span>LEVEL 3</span><small id="level-three-access">LOCKED</small>
-              </div>
+              <button class="level-step level-step-future" id="level-three-status" type="button"
+                data-level-select="3" aria-pressed="false" aria-label="Level 3 locked" disabled>
+                <span>LEVEL 3</span><small id="level-three-access" data-level-access="3">LOCKED</small>
+              </button>
             </div>
             <p class="progress-save-status" id="progress-save-status" role="status" aria-live="polite"></p>
             <div class="level-objectives" aria-label="Current level objectives">
@@ -166,6 +172,12 @@
             </div>
             <p class="game-description" id="game-description">Practice at your own pace: identify the sample, then align one bright target to open its simple lock.</p>
 
+            <div class="puzzle-stages" id="puzzle-stages" role="group" aria-label="Three-step spectral lock" hidden>
+              <div class="puzzle-stage" data-puzzle-step="1"><b>01</b><span>IDENTIFY</span></div>
+              <div class="puzzle-stage" data-puzzle-step="2"><b>02</b><span>SET ANGLE</span></div>
+              <div class="puzzle-stage" data-puzzle-step="3"><b>03</b><span>ALIGN LINES</span></div>
+            </div>
+
             <div class="lane-locks" id="lane-locks" aria-label="Independent spectral lane locks" hidden>
               <div class="lane-lock" id="lane-lock-one">
                 <span>LANE 01 · COOL CURRENT</span>
@@ -181,7 +193,7 @@
             </div>
 
             <fieldset class="answer-options" id="answer-options" disabled>
-              <legend>THE SPECTRUM BELONGS TO…</legend>
+              <legend id="answer-legend">THE SPECTRUM BELONGS TO…</legend>
               <label class="answer-option">
                 <input type="radio" name="element" value="Hydrogen">
                 <span class="answer-radio" aria-hidden="true"></span><span>Hydrogen</span><span class="answer-symbol">H</span>
@@ -193,6 +205,18 @@
               <label class="answer-option">
                 <input type="radio" name="element" value="Neon">
                 <span class="answer-radio" aria-hidden="true"></span><span>Neon</span><span class="answer-symbol">Ne</span>
+              </label>
+              <label class="answer-option">
+                <input type="radio" name="element" value="Sodium">
+                <span class="answer-radio" aria-hidden="true"></span><span>Sodium</span><span class="answer-symbol">Na</span>
+              </label>
+              <label class="answer-option">
+                <input type="radio" name="element" value="Oxygen">
+                <span class="answer-radio" aria-hidden="true"></span><span>Oxygen</span><span class="answer-symbol">O</span>
+              </label>
+              <label class="answer-option">
+                <input type="radio" name="element" value="Calcium">
+                <span class="answer-radio" aria-hidden="true"></span><span>Calcium</span><span class="answer-symbol">Ca</span>
               </label>
             </fieldset>
 

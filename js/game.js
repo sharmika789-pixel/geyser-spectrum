@@ -4,12 +4,17 @@
   function createGame(elements, roundsPerSession) {
     var MAX_SCORE_MULTIPLIER = 5;
     var MAX_BONUS_SECONDS = 8;
+    var defaultElementNames = elements.slice(0, 3).map(function (element) {
+      return element.name;
+    });
     var rules = {
       roundLimit: roundsPerSession || 5,
       missLimit: 3,
       correctToWin: 3,
-      basePoints: 100
+      basePoints: 100,
+      elementNames: defaultElementNames
     };
+    var activeElements = elements.slice(0, 3);
     var state = {
       active: false,
       round: 0,
@@ -25,10 +30,10 @@
     };
 
     function chooseSample() {
-      var available = elements.filter(function (element) {
+      var available = activeElements.filter(function (element) {
         return element.name !== state.lastSampleName;
       });
-      var pool = available.length > 0 ? available : elements;
+      var pool = available.length > 0 ? available : activeElements;
       var sample = pool[Math.floor(Math.random() * pool.length)];
       state.sample = sample;
       state.lastSampleName = sample.name;
@@ -39,19 +44,28 @@
 
     function start(nextRules) {
       if (nextRules) {
+        var nextElementNames = nextRules.elementNames || rules.elementNames;
         if (!Number.isInteger(nextRules.roundLimit) || nextRules.roundLimit < 1 ||
             !Number.isInteger(nextRules.missLimit) || nextRules.missLimit < 1 ||
             !Number.isInteger(nextRules.correctToWin) || nextRules.correctToWin < 1 ||
             nextRules.correctToWin > nextRules.roundLimit ||
-            !Number.isFinite(nextRules.basePoints) || nextRules.basePoints < 1) {
+            !Number.isFinite(nextRules.basePoints) || nextRules.basePoints < 1 ||
+            !Array.isArray(nextElementNames) || nextElementNames.length === 0 ||
+            nextElementNames.some(function (name) {
+              return !elements.some(function (element) { return element.name === name; });
+            })) {
           throw new Error("Invalid level rules.");
         }
         rules = {
           roundLimit: nextRules.roundLimit,
           missLimit: nextRules.missLimit,
           correctToWin: nextRules.correctToWin,
-          basePoints: nextRules.basePoints
+          basePoints: nextRules.basePoints,
+          elementNames: nextElementNames.slice()
         };
+        activeElements = elements.filter(function (element) {
+          return rules.elementNames.indexOf(element.name) !== -1;
+        });
       }
       state.active = true;
       state.round = 1;
@@ -70,7 +84,7 @@
         return { result: "unavailable", state: getState() };
       }
 
-      if (!elements.some(function (element) { return element.name === guess; })) {
+      if (!activeElements.some(function (element) { return element.name === guess; })) {
         return { result: "invalid", state: getState() };
       }
 

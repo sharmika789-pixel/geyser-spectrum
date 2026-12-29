@@ -115,6 +115,31 @@ h1 span { color: var(--green); }
 .game-heading .section-kicker { margin-bottom: 2px; }
 .game-heading h2 { margin: 0; font: 600 24px/.98 var(--display); letter-spacing: -.9px; }
 .game-description { min-height: 37px; margin: 8px 0 17px; max-width: 255px; color: #68756b; font-size: 11px; line-height: 1.55; }
+.puzzle-stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: -7px 0 12px;
+}
+.puzzle-stages[hidden] { display: none; }
+.puzzle-stage {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 6px;
+  border: 1px solid rgba(216, 228, 208, .12);
+  border-radius: 3px;
+  background: rgba(5, 10, 9, .2);
+  color: #8f9b8f;
+  font: 6px var(--mono);
+  letter-spacing: .3px;
+}
+.puzzle-stage b { color: #748376; font: 6px var(--mono); }
+.puzzle-stage.is-active { border-color: rgba(235, 176, 123, .46); color: #f2c18d; background: rgba(225, 145, 89, .09); }
+.puzzle-stage.is-active b { color: #ffd69e; }
+.puzzle-stage.is-complete { border-color: rgba(160, 205, 146, .27); color: #b9d5a9; }
+.puzzle-stage.is-complete b { color: #d4e9b6; }
 .lane-locks {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -154,6 +179,7 @@ h1 span { color: var(--green); }
 .answer-option input:checked + .answer-radio { border: 4px solid var(--green); }
 .answer-option input:disabled { cursor: not-allowed; }
 .answer-options:disabled .answer-option { cursor: not-allowed; opacity: .64; }
+.answer-option[hidden] { display: none; }
 .answer-symbol { margin-left: auto; color: #7e8d7c; font: 9px var(--mono); }
 .game-feedback { min-height: 31px; display: flex; align-items: center; margin: 6px 0 3px; font-size: 9px; color: #718071; line-height: 1.4; }
 .game-feedback.is-correct { color: #276443; }
@@ -423,6 +449,8 @@ h1 span { color: #f0a16d; }
 .spectrum-mode-button:focus-visible { outline: 2px solid #e9a873; outline-offset: 2px; }
 .spectrum-adjustments { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 14px; }
 .spectrum-adjustment { display: grid; gap: 7px; cursor: pointer; }
+.spectrum-adjustment[hidden] { display: none; }
+.spectrum-adjustment-beam { grid-column: 1 / -1; }
 .adjustment-label { display: flex; justify-content: space-between; color: #aeb6a9; font: 7px var(--mono); letter-spacing: .55px; }
 .adjustment-label output { color: #edbb88; }
 .spectrum-adjustment input[type="range"] {
@@ -433,6 +461,7 @@ h1 span { color: #f0a16d; }
   cursor: ew-resize;
 }
 .spectrum-adjustment input[type="range"]:focus-visible { outline: 2px solid #e9a873; outline-offset: 4px; }
+.spectrum-adjustment input[type="range"]:disabled { cursor: not-allowed; opacity: .45; }
 .lock-readout {
   display: grid;
   grid-template-columns: 15px minmax(0, 1fr) auto;

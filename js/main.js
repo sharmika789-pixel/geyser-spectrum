@@ -11,14 +11,24 @@
       correctToWin: 3,
       missLimit: 3,
       basePoints: 100,
-      pressureCycle: 18000
+      pressureCycle: 18000,
+      elementNames: ["Hydrogen", "Helium", "Neon"]
     },
     2: {
       roundLimit: 6,
       correctToWin: 4,
       missLimit: 3,
       basePoints: 150,
-      pressureCycle: 12000
+      pressureCycle: 12000,
+      elementNames: ["Hydrogen", "Helium", "Neon"]
+    },
+    3: {
+      roundLimit: 8,
+      correctToWin: 5,
+      missLimit: 3,
+      basePoints: 200,
+      pressureCycle: 9000,
+      elementNames: elements.map(function (element) { return element.name; })
     }
   };
   var LEVEL_PROGRESS_KEY = "geyser-spectrum-highest-unlocked-level";
@@ -28,8 +38,12 @@
   var BEGINNER_DURATION_SECONDS = 90;
   var CHALLENGE_DURATION_SECONDS = 30;
   var SPLIT_LANE_DURATION_SECONDS = 60;
+  var SPLIT_LANE_MATCH_TOLERANCE_NM = 1.67;
   var prismAngle = document.getElementById("prism-angle");
   var prismAngleValue = document.getElementById("prism-angle-value");
+  var lightAngleControl = document.getElementById("light-angle-control");
+  var lightAngle = document.getElementById("incident-angle");
+  var lightAngleValue = document.getElementById("incident-angle-value");
   var slitWidth = document.getElementById("slit-width");
   var slitWidthValue = document.getElementById("slit-width-value");
   var spectrumModeButtons = document.querySelectorAll("[data-spectrum-mode]");
@@ -69,6 +83,8 @@
     document.getElementById("lane-two-count")
   ];
   var laneSyncStatus = document.getElementById("lane-sync-status");
+  var puzzleStages = document.getElementById("puzzle-stages");
+  var puzzleStageItems = document.querySelectorAll("[data-puzzle-step]");
   var levelResultScreen = document.getElementById("level-result-screen");
   var levelResultKicker = document.getElementById("level-result-kicker");
   var levelResultSymbol = document.getElementById("level-result-symbol");
@@ -102,6 +118,7 @@
   var displayedLevel = 0;
   var animationTimers = {};
   var answerOptions = document.getElementById("answer-options");
+  var answerLegend = document.getElementById("answer-legend");
   var gameButton = document.getElementById("game-button");
   var gameDescription = document.getElementById("game-description");
   var gameFeedback = document.getElementById("game-feedback");
@@ -110,6 +127,7 @@
   var sampleName = document.getElementById("sample-name");
   var scoreDisplay = document.getElementById("session-score");
   var sessionFinished = false;
+  var puzzleStep = 1;
 
   function formatDuration(totalSeconds) {
     var minutes = Math.floor(totalSeconds / 60);
@@ -162,19 +180,28 @@
     var levelThreeUnlocked = highestUnlockedLevel >= 3;
     levelThreeStatus.classList.toggle("is-unlocked", levelThreeUnlocked);
     levelThreeStatus.setAttribute("aria-label", levelThreeUnlocked
-      ? "Level 3 unlocked; gameplay coming soon"
+      ? "Level 3 unlocked; advanced spectral puzzles"
       : "Level 3 locked");
-    levelThreeAccess.textContent = levelThreeUnlocked ? "UNLOCKED · SOON" : "LOCKED";
+    levelThreeAccess.textContent = !levelThreeUnlocked
+      ? "LOCKED"
+      : currentLevel === 3 ? "SELECTED" : "UNLOCKED";
   }
 
   function updateLevelPresentation() {
     var config = LEVEL_CONFIGS[currentLevel];
     geothermalWorld.setPressureCycle(config.pressureCycle);
+    lightAngleControl.hidden = currentLevel !== 3;
+    answerLegend.textContent = currentLevel === 3 ? "IDENTIFY THE ELEMENTAL FINGERPRINT…" : "THE SPECTRUM BELONGS TO…";
+    answerOptions.querySelectorAll(".answer-option").forEach(function (option) {
+      var elementName = option.querySelector("input").value;
+      option.hidden = config.elementNames.indexOf(elementName) === -1;
+    });
     hudLevelTotal.textContent = "OF " + String(config.roundLimit).padStart(2, "0");
     sessionProgress.setAttribute("aria-valuemax", String(config.roundLimit));
     progressLabel.textContent = config.roundLimit + " SAMPLES";
     updateLevelObjectives(game.getState());
     updateLevelSelection();
+    updatePuzzlePresentation();
   }
 
   function updateModeControls() {
@@ -183,6 +210,40 @@
       button.disabled = disabled;
     });
     updateLevelSelection();
+  }
+
+  function updatePuzzlePresentation() {
+    var advanced = currentLevel === 3;
+    var state = game.getState();
+    var activeRound = advanced && state.active && !state.answered;
+    puzzleStages.hidden = !advanced;
+    puzzleStageItems.forEach(function (item) {
+      var step = Number(item.getAttribute("data-puzzle-step"));
+      item.classList.toggle("is-active", advanced && puzzleStep === step);
+      item.classList.toggle("is-complete", advanced && puzzleStep > step);
+      if (advanced && puzzleStep === step) {
+        item.setAttribute("aria-current", "step");
+      } else {
+        item.removeAttribute("aria-current");
+      }
+    });
+    lightAngle.disabled = !activeRound || puzzleStep !== 2;
+    prismAngle.disabled = advanced && (!activeRound || puzzleStep !== 3);
+    slitWidth.disabled = advanced && (!activeRound || puzzleStep !== 3);
+
+    if (!advanced || !activeRound) {
+      return;
+    }
+    if (puzzleStep === 1) {
+      gameDescription.textContent = "STEP 1 / 3 · Identify the element from its complete emission-line fingerprint.";
+      gameButton.querySelector("span:first-child").textContent = "Verify element";
+    } else if (puzzleStep === 2) {
+      gameDescription.textContent = "STEP 2 / 3 · Set the incident light angle to the element’s calibration.";
+      gameButton.querySelector("span:first-child").textContent = "Confirm beam angle";
+    } else {
+      gameDescription.textContent = "STEP 3 / 3 · Narrow the slit and align every absorption target with the emission lines.";
+      gameButton.querySelector("span:first-child").textContent = "Open spectral lock";
+    }
   }
 
   function updateGameModePresentation() {
@@ -198,14 +259,18 @@
     gameModeTitle.textContent = beginner
       ? "GUIDED BEGINNER"
       : splitLane ? "SPLIT-LANE RUN" : "FIELD CHALLENGE";
-    gameModeNote.textContent = beginner
+    gameModeNote.textContent = currentLevel === 3
+      ? "SIX ELEMENTS · THREE-STEP SPECTRAL LOCK"
+      : beginner
       ? "ONE BRIGHT TARGET · 90 SECONDS PER SAMPLE"
       : splitLane
         ? "TWO FULL PATTERNS · SYNC COMBOS · 60 SECONDS"
         : "FULL SPECTRUM LOCK · 30 SECONDS PER SAMPLE";
     timerLabel.textContent = "TIME / " + ROUND_DURATION_SECONDS + "S";
     timerValue.setAttribute("aria-label", ROUND_DURATION_SECONDS + "-second per-sample countdown");
-    gameModeMeta.textContent = beginner
+    gameModeMeta.textContent = currentLevel === 3
+      ? "ADVANCED · 3-STEP LOCK"
+      : beginner
       ? "GUIDED · TAKE YOUR TIME"
       : splitLane ? "SYNC COMBOS · BONUS TIME" : "CHALLENGE · 30S LIMIT";
     gameModeButtons.forEach(function (button) {
@@ -219,12 +284,20 @@
     }
     if (!sessionFinished) {
       gameDescription.textContent = beginner
-        ? "Practice at your own pace: identify the sample, then align one bright target to open its simple lock."
+        ? currentLevel === 3
+          ? "Identify one of six elements, tune its incident beam, then align the complete absorption fingerprint."
+          : "Practice at your own pace: identify the sample, then align one bright target to open its simple lock."
         : splitLane
-          ? "Follow the twin steam lanes. Identify the sample, then align its full absorption pattern in each lane."
-          : "Compare the full emission pattern, choose an element, and align every absorption target before time runs out.";
+          ? currentLevel === 3
+            ? "Confirm the element, tune its light angle, and synchronize every absorption line across both lanes."
+            : "Follow the twin steam lanes. Identify the sample, then align its full absorption pattern in each lane."
+          : currentLevel === 3
+            ? "Read the full emission fingerprint, calibrate the beam angle, then align every target line."
+            : "Compare the full emission pattern, choose an element, and align every absorption target before time runs out.";
       gameFeedback.textContent = beginner
-        ? "Start when you’re ready. There’s no rush."
+        ? currentLevel === 3
+          ? "Start the advanced run to unlock the three-step instrument."
+          : "Start when you’re ready. There’s no rush."
         : splitLane
           ? "A gentler 60-second countdown gives you time to read both lanes."
           : "Start a 30-second field challenge when you’re ready.";
@@ -242,8 +315,13 @@
       return first.wavelength - second.wavelength;
     });
     var lanes = [[], []];
+    var laneIndex = 0;
     orderedLines.forEach(function (line, index) {
-      lanes[index % 2].push(line);
+      if (index > 0 &&
+          line.wavelength - orderedLines[index - 1].wavelength > SPLIT_LANE_MATCH_TOLERANCE_NM) {
+        laneIndex = 1 - laneIndex;
+      }
+      lanes[laneIndex].push(line);
     });
     return lanes;
   }
@@ -280,14 +358,16 @@
     laneSyncStatus.textContent = synchronized
       ? "BOTH LANES MATCH · SYNCHRONIZED UNLOCK READY"
       : "Match both independent patterns to synchronize the lock.";
-    if (game.getState().active && !game.getState().answered) {
+    if (game.getState().active && !game.getState().answered &&
+        (currentLevel !== 3 || puzzleStep === 3)) {
       gameButton.querySelector("span:first-child").textContent =
         synchronized ? "Synchronize lanes" : "Check identification";
     }
   }
 
   function displayTargetForMode(element) {
-    if (!element || gameMode === "challenge" || !Array.isArray(element.absorption) || element.absorption.length === 0) {
+    if (!element || !Array.isArray(element.absorption) || element.absorption.length === 0 ||
+        (currentLevel !== 3 && gameMode === "challenge")) {
       return element;
     }
     if (gameMode === "split-lane") {
@@ -303,6 +383,9 @@
         });
       });
       return { name: element.name, absorption: laneTargets, lanes: lanes };
+    }
+    if (currentLevel === 3) {
+      return element;
     }
     var strongestTarget = element.absorption.reduce(function (strongest, line) {
       return line.intensity > strongest.intensity ? line : strongest;
@@ -326,7 +409,9 @@
     if (game.getState().active && !game.getState().answered) {
       var selected = answerOptions.querySelector("input:checked");
       if (selected) {
-        lockStatus.textContent = gameMode === "beginner"
+        lockStatus.textContent = currentLevel === 3
+          ? "Full fingerprint active · align every absorption target."
+          : gameMode === "beginner"
           ? "One target active · align it with the brightest emission line."
           : gameMode === "split-lane"
             ? "Full patterns active · check each lane alignment."
@@ -343,6 +428,24 @@
     }
   }
 
+  function updateLightAngle() {
+    var angle = Number(lightAngle.value);
+    lightAngleValue.value = angle + "°";
+    lightAngleValue.textContent = angle + "°";
+    spectroscope.setSettings({ lightAngle: angle });
+
+    var state = game.getState();
+    var selected = answerOptions.querySelector("input:checked");
+    if (currentLevel === 3 && state.active && !state.answered && puzzleStep === 2 && selected) {
+      var target = elements.find(function (element) { return element.name === selected.value; });
+      var aligned = Math.abs(angle - target.incidentAngle) <= 1;
+      gameFeedback.textContent = aligned
+        ? "Beam resonance acquired at " + angle + "°. Confirm to lock the angle."
+        : "Beam at " + angle + "°. Target calibration: " + target.incidentAngle + "° ±1°.";
+      gameFeedback.className = aligned ? "game-feedback is-correct" : "game-feedback";
+    }
+  }
+
   function setLockTarget(element) {
     var target = displayTargetForMode(element);
     spectroscope.setTarget(target);
@@ -350,7 +453,9 @@
     lockIcon.textContent = "◇";
     lockIcon.className = "lock-readout-icon";
     lockStatus.textContent = element
-      ? gameMode === "beginner"
+      ? currentLevel === 3
+        ? element.name.toUpperCase() + " · FULL " + element.absorption.length + "-LINE FINGERPRINT"
+        : gameMode === "beginner"
         ? "SINGLE TARGET · ALIGN WITH THE BRIGHTEST LINE."
         : gameMode === "split-lane"
           ? "FULL PATTERN · ALIGN EACH LANE INDEPENDENTLY."
@@ -376,12 +481,14 @@
         return;
       }
       currentLevel = level;
+      puzzleStep = 1;
       updateGameModePresentation();
     });
   });
 
   prismAngle.addEventListener("input", updatePrismSettings);
   slitWidth.addEventListener("input", updatePrismSettings);
+  lightAngle.addEventListener("input", updateLightAngle);
   spectrumModeButtons.forEach(function (button) {
     button.addEventListener("click", function () {
       spectrumModeButtons.forEach(function (modeButton) {
@@ -476,7 +583,7 @@
     var seconds = Math.ceil(remaining / 1000);
     timerValue.textContent = formatDuration(seconds);
     timerBar.style.width = (remaining / (activeRoundDurationSeconds * 1000) * 100) + "%";
-    if (gameMode === "beginner") {
+    if (gameMode === "beginner" && currentLevel !== 3) {
       timerStat.classList.remove("is-low", "is-critical");
     } else if (gameMode === "split-lane") {
       timerStat.classList.toggle("is-low", seconds <= 20 && seconds > 10);
@@ -534,6 +641,7 @@
     answerOptions.disabled = true;
     gameButton.disabled = true;
     gameButton.setAttribute("aria-disabled", "true");
+    updatePuzzlePresentation();
     gameFeedback.textContent = "Time’s up — " + result.state.sample.name + " was missed. Moving to the next sample.";
     gameFeedback.className = "game-feedback is-incorrect";
     lockStatus.textContent = "TIME EXPIRED · COMBO RESET";
@@ -556,8 +664,20 @@
     stopRoundTimer();
     var bonusSeconds = nextRoundBonusSeconds;
     nextRoundBonusSeconds = 0;
+    puzzleStep = 1;
     sampleName.textContent = "Unknown sample " + String(state.round).padStart(2, "0");
-    spectroscope.setLines(sample.lines);
+    answerOptions.querySelectorAll("input").forEach(function (input) { input.checked = false; });
+    spectroscope.setLines(sample.lines, currentLevel === 3 ? sample.incidentAngle : 48);
+    if (currentLevel === 3) {
+      prismAngle.value = "48";
+      slitWidth.value = "2";
+      lightAngle.value = "48";
+      updatePrismSettings();
+      updateLightAngle();
+    } else {
+      lightAngle.value = "48";
+      updateLightAngle();
+    }
     setLockTarget(null);
     updateModeControls();
     roundLabel.textContent = "ROUND " + String(state.round).padStart(2, "0") + " / " + String(state.roundLimit).padStart(2, "0");
@@ -574,13 +694,13 @@
     gameFeedback.className = "game-feedback";
     updateSamplesRemaining(state);
     answerOptions.disabled = false;
-    answerOptions.querySelectorAll("input").forEach(function (input) { input.checked = false; });
     gameButton.querySelector("span:first-child").textContent = "Check identification";
     gameButton.disabled = false;
     gameButton.removeAttribute("aria-disabled");
     updateScore(state);
     updateProgress(state);
     updateLevelObjectives(state);
+    updatePuzzlePresentation();
     startRoundTimer(bonusSeconds);
   }
 
@@ -619,6 +739,7 @@
     gameButton.disabled = true;
     gamePlay.inert = true;
     gamePlay.setAttribute("aria-hidden", "true");
+    updatePuzzlePresentation();
 
     if (won && currentLevel < 3) {
       saveHighestUnlockedLevel(currentLevel + 1);
@@ -632,7 +753,9 @@
       : "LEVEL " + currentLevel + " / FIELD CLOSED";
     levelResultSymbol.textContent = won ? "✦" : "×";
     levelResultTitle.textContent = won
-      ? currentLevel === 2 ? "Pressure mastered." : "The spectrum is yours."
+      ? currentLevel === 2
+        ? "Pressure mastered."
+        : currentLevel === 3 ? "Spectral array solved." : "The spectrum is yours."
       : "The signal faded.";
     levelResultCopy.textContent = won
       ? "You opened " + state.correct + " of " + state.roundLimit + " elemental locks and earned " +
@@ -640,12 +763,12 @@
       : "You opened " + state.correct + " locks; " + state.correctToWin +
         " were needed. Your score was " + state.score + " points. Adjust your approach and try again.";
     levelUnlockNotice.hidden = !unlockNextLevel;
-    levelUnlockKicker.textContent = levelTwoVictory ? "NEXT EXPEDITION OPEN" : "PRESSURE RUN UNLOCKED";
+    levelUnlockKicker.textContent = levelTwoVictory ? "ADVANCED LAB UNLOCKED" : "PRESSURE RUN UNLOCKED";
     levelUnlockTitle.textContent = levelTwoVictory
-      ? "LEVEL 3 UNLOCKED · GAMEPLAY COMING SOON"
+      ? "LEVEL 3 · SIX ELEMENTS, THREE-STEP LOCKS"
       : "LEVEL 2 · 12-SECOND GEYSER CYCLES";
-    continueLevelButton.hidden = !won || currentLevel !== 1;
-    continueLevelButton.querySelector("span:first-child").textContent = "Begin Level 2";
+    continueLevelButton.hidden = !won || currentLevel >= 3;
+    continueLevelButton.querySelector("span:first-child").textContent = "Begin Level " + (currentLevel + 1);
     levelReward.hidden = !won;
     levelRewardName.textContent = won ? rewardForScore(state.score) : "";
     restartLevelButton.querySelector("span:first-child").textContent = "Restart Level " + currentLevel;
@@ -677,6 +800,7 @@
     displayedStreak = 0;
     displayedLevel = 0;
     nextRoundBonusSeconds = 0;
+    puzzleStep = 1;
     levelResultScreen.hidden = true;
     levelResultScreen.classList.remove("is-win", "is-loss", "is-level-two");
     levelUnlockNotice.hidden = true;
@@ -693,7 +817,7 @@
     lockMatch.textContent = analysis.confidence + "%";
 
     if (result.result === "misaligned") {
-      if (gameMode === "beginner") {
+      if (gameMode === "beginner" && currentLevel !== 3) {
         gameFeedback.textContent = "Almost. Align the one diamond target with the brightest emission line, then check again. A precise lock uses a 48° prism angle and a narrow slit.";
         gameFeedback.className = "game-feedback is-incorrect";
         lockStatus.textContent = "SINGLE TARGET MISALIGNED · TRY AGAIN";
@@ -737,6 +861,7 @@
       return;
     }
 
+    updatePuzzlePresentation();
     stopRoundTimer();
     updateScore(state);
     updateProgress(state);
@@ -757,7 +882,7 @@
       var streakMessage = state.streak >= 2 ? " Combo ×" + state.streak + "!" : "";
       var bonusMessage = nextRoundBonusSeconds > 0 ? " +" + nextRoundBonusSeconds + "s on the next sample." : "";
       lockStatus.textContent = "ELEMENT LOCK OPEN · " + analysis.matched + "/" + analysis.expected + " LINES ALIGNED";
-      if (gameMode === "beginner") {
+      if (gameMode === "beginner" && currentLevel !== 3) {
         lockStatus.textContent = "SINGLE-TARGET LOCK OPEN · 1/1 LINE ALIGNED";
       } else if (gameMode === "split-lane") {
         lockStatus.textContent = "DUAL PATTERN LOCKS SYNCHRONIZED · " +
@@ -765,7 +890,7 @@
       }
       lockIcon.textContent = "◆";
       lockIcon.className = "lock-readout-icon is-open";
-      if (gameMode === "beginner") {
+      if (gameMode === "beginner" && currentLevel !== 3) {
         var strongestLine = state.sample.lines.reduce(function (strongest, line) {
           return line.intensity > strongest.intensity ? line : strongest;
         });
@@ -828,6 +953,45 @@
     }
 
     var target = elements.find(function (element) { return element.name === selected.value; });
+    if (currentLevel === 3 && puzzleStep === 1) {
+      if (selected.value !== state.sample.name) {
+        revealResult(game.submit(selected.value, true, {
+          allowRetry: gameMode === "beginner"
+        }), {
+          matched: 0,
+          expected: state.sample.lines.length,
+          confidence: 0,
+          threshold: 80,
+          resolved: false
+        });
+        return;
+      }
+      answerOptions.disabled = true;
+      puzzleStep = 2;
+      setLockTarget(target);
+      updatePuzzlePresentation();
+      gameFeedback.textContent = target.name + " identified. Match the displayed " +
+        target.incidentAngle + "° incident-angle calibration, then continue.";
+      gameFeedback.className = "game-feedback is-correct";
+      return;
+    }
+    if (currentLevel === 3 && puzzleStep === 2) {
+      if (Math.abs(Number(lightAngle.value) - state.sample.incidentAngle) > 1) {
+        gameFeedback.textContent = "The beam is still out of resonance. Tune it to " +
+          state.sample.incidentAngle + "° ±1° before continuing.";
+        gameFeedback.className = "game-feedback is-incorrect";
+        return;
+      }
+      puzzleStep = 3;
+      updatePuzzlePresentation();
+      if (gameMode === "split-lane") {
+        updateSplitLaneReadouts(target);
+      }
+      gameFeedback.textContent = "Incident beam locked at " + state.sample.incidentAngle +
+        "°. Now disperse and align the complete absorption pattern.";
+      gameFeedback.className = "game-feedback is-correct";
+      return;
+    }
     var analysis;
     if (gameMode === "split-lane") {
       var laneAnalyses = analyzeSplitLanes(target);
@@ -849,7 +1013,9 @@
         resolved: laneAnalyses.every(function (lane) { return lane.resolved; })
       };
     } else {
-      analysis = spectroscope.analyze(target, { singleTarget: gameMode === "beginner" });
+      analysis = spectroscope.analyze(target, {
+        singleTarget: gameMode === "beginner" && currentLevel !== 3
+      });
     }
     revealResult(game.submit(selected.value, analysis.resolved, {
       allowRetry: gameMode === "beginner"
@@ -860,6 +1026,14 @@
     if (game.getState().active && !game.getState().answered) {
       var selected = answerOptions.querySelector("input:checked");
       var target = elements.find(function (element) { return element.name === (selected && selected.value); });
+      if (currentLevel === 3 && puzzleStep === 1) {
+        setLockTarget(null);
+        gameFeedback.textContent = selected
+          ? "Compare the complete emission fingerprint, then verify your element choice."
+          : "Read the full line pattern before choosing an element.";
+        gameFeedback.className = "game-feedback";
+        return;
+      }
       setLockTarget(target || null);
       gameFeedback.textContent = gameMode === "beginner"
         ? "Step 2: align the single target with the brightest line, then check."
@@ -872,10 +1046,11 @@
 
   restartLevelButton.addEventListener("click", restartLevel);
   continueLevelButton.addEventListener("click", function () {
-    if (currentLevel !== 1 || highestUnlockedLevel < 2) {
+    if (currentLevel >= 3 || highestUnlockedLevel < currentLevel + 1) {
       return;
     }
-    currentLevel = 2;
+    currentLevel += 1;
+    puzzleStep = 1;
     updateGameModePresentation();
     restartLevel();
   });
