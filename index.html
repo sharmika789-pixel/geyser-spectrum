@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css?v=2">
     <script src="js/elements.js?v=2" defer></script>
-    <script src="js/geothermal-world.js" defer></script>
+    <script src="js/geothermal-world.js?v=2" defer></script>
     <script src="js/spectroscope.js?v=4" defer></script>
     <script src="js/game.js?v=4" defer></script>
     <script src="js/main.js?v=6" defer></script>
@@ -34,6 +34,7 @@
         <canvas class="world-canvas" id="world-canvas" aria-hidden="true"></canvas>
         <div class="world-weather" aria-hidden="true"><span>FIELD CONDITIONS</span><b>STEAM / RISING</b></div>
         <div class="world-controls" id="world-controls"><span><kbd>←</kbd><kbd>→</kbd> OR A / D TO WALK</span><span><kbd>SPACE</kbd> TO JUMP</span><span>CLICK / TAP TO MOVE</span></div>
+        <div class="world-alert" id="world-alert" role="status" aria-live="polite" aria-atomic="true"></div>
         <section class="intro">
           <div class="intro-copy">
             <p class="eyebrow"><span class="eyebrow-line"></span> YELLOWSTONE · THE GEYSER BASIN <span class="eyebrow-year">· 44° N</span></p>

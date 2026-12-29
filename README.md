@@ -22,6 +22,6 @@ Explore the animated geothermal basin, then Start a field session and identify f
 
 The session HUD tracks the countdown, score, correct-answer combo, current level, and sample progress.
 
-Focus the geothermal scene, then use the left/right arrow keys or A/D to walk the field explorer and Space to jump over rocks and hot vents. Click or tap the landscape to walk toward a location; the headlamp follows the pointer.
+Focus the geothermal scene, then use the left/right arrow keys or A/D to walk the field explorer and Space to jump. Vents build pressure, erupt in staggered cycles, and temporarily block the ground route; jump over an active plume or wait for it to cool. Eruption collisions knock the explorer back, flash a hazard effect, and show a brief alert. Click or tap the landscape to walk toward a location; the headlamp follows the pointer.
 
 Use the spectroscope controls to switch between emission lines and a full rainbow band, then adjust prism angle and slit width to reshape the spectrum. Select an element during a session to reveal its unique absorption-lock targets; resolve and align every emission peak with at least 80% wavelength confidence to open the lock. A wide slit can merge nearby lines, and prism misalignment changes measured wavelengths.

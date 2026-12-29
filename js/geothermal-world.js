@@ -28,6 +28,14 @@
     var keys = { left: false, right: false };
     var jumpQueued = false;
     var pointer = { x: 0, y: 0, active: false };
+    var vents = [
+      { id: "west", position: 0.56, offset: 0.02 },
+      { id: "middle", position: 0.69, offset: 0.32 },
+      { id: "east", position: 0.86, offset: 0.5 }
+    ];
+    var hazardAlert = canvas.parentElement.querySelector(".world-alert");
+    var hazardAlertTimer = 0;
+    var eruptionPeriod = 18000;
     var terrain = [
       [0, 0.75], [0.13, 0.72], [0.25, 0.76], [0.38, 0.72], [0.52, 0.78],
       [0.67, 0.72], [0.81, 0.77], [0.93, 0.73], [1, 0.76]
@@ -115,7 +123,11 @@
           walkTime: 0,
           grounded: true,
           targetX: null,
-          bump: 0
+          bump: 0,
+          hazardFlash: 0,
+          recoil: 0,
+          lastHazardId: null,
+          lastHazardCycle: -1
         };
       } else {
         player.x = clamp(player.x / Math.max(1, previousWidth) * width, 0, width);
@@ -178,29 +190,90 @@
       context.restore();
     }
 
-    function drawGeyser(center, elapsed, offset) {
-      var cycle = (elapsed / 10500 + offset) % 1;
-      var intensity = cycle < 0.47 ? Math.sin(cycle / 0.47 * Math.PI) : 0;
-      intensity = Math.pow(Math.max(0, intensity), 0.82);
-      var ground = height * 0.79;
-      var sourceX = width * center;
+    function getVentState(vent, elapsed) {
+      var cyclePosition = elapsed / eruptionPeriod + vent.offset;
+      var phase = cyclePosition % 1;
+      var intensity = 0.025;
+      var stage = "dormant";
+
+      if (phase >= 0.58 && phase < 0.66) {
+        stage = "warning";
+        intensity = 0.16 + (phase - 0.58) / 0.08 * 0.36;
+      } else if (phase >= 0.66 && phase < 0.83) {
+        stage = "erupting";
+        intensity = 0.82 + Math.sin((phase - 0.66) / 0.17 * Math.PI) * 0.18;
+      } else if (phase >= 0.83 && phase < 0.9) {
+        stage = "cooling";
+        intensity = 0.68 * (1 - (phase - 0.83) / 0.07);
+      }
+
+      return {
+        stage: stage,
+        phase: phase,
+        cycle: Math.floor(cyclePosition),
+        intensity: intensity
+      };
+    }
+
+    function drawGeyser(vent, elapsed) {
+      var state = getVentState(vent, elapsed);
+      var intensity = state.intensity;
+      var sourceX = width * vent.position;
+      var ground = surfaceAt(sourceX);
       var plumeHeight = height * (0.14 + 0.28 * intensity);
-      var pulse = 0.72 + Math.sin(elapsed * 0.003 + offset * 9) * 0.18;
+      var pulse = 0.72 + Math.sin(elapsed * 0.003 + vent.offset * 9) * 0.18;
 
       var pool = context.createRadialGradient(sourceX, ground, 1, sourceX, ground, width * 0.09);
-      pool.addColorStop(0, "rgba(191, 255, 237, 0.62)");
-      pool.addColorStop(0.15, "rgba(89, 214, 192, 0.32)");
+      pool.addColorStop(0, "rgba(191, 255, 237, " + (0.28 + intensity * 0.34) + ")");
+      pool.addColorStop(0.15, "rgba(89, 214, 192, " + (0.12 + intensity * 0.2) + ")");
       pool.addColorStop(1, "rgba(67, 180, 166, 0)");
       context.fillStyle = pool;
       context.beginPath();
       context.ellipse(sourceX, ground, width * 0.09, height * 0.046, 0, 0, Math.PI * 2);
       context.fill();
 
+      if (state.stage === "warning" || state.stage === "erupting") {
+        var routeRadius = width * 0.066;
+        context.save();
+        context.globalAlpha = state.stage === "erupting" ? 0.8 : 0.38;
+        if (state.stage === "erupting") {
+          context.fillStyle = "rgba(240, 108, 67, 0.15)";
+          context.beginPath();
+          context.ellipse(sourceX, ground, routeRadius, height * 0.035, 0, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.setLineDash(state.stage === "erupting" ? [5, 4] : [2, 5]);
+        context.strokeStyle = state.stage === "erupting" ? "#f18a61" : "#e8c17d";
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.ellipse(sourceX, ground, routeRadius, height * 0.035, 0, 0, Math.PI * 2);
+        context.stroke();
+        context.setLineDash([]);
+        context.restore();
+
+        var markerY = ground - height * 0.045;
+        context.save();
+        context.globalAlpha = state.stage === "erupting" ? 0.95 : 0.7;
+        context.fillStyle = state.stage === "erupting" ? "#f3a16f" : "#ead18f";
+        context.beginPath();
+        context.moveTo(sourceX, markerY - 7);
+        context.lineTo(sourceX + 6, markerY + 5);
+        context.lineTo(sourceX - 6, markerY + 5);
+        context.closePath();
+        context.fill();
+        context.fillStyle = "#251d19";
+        context.font = "bold 8px sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText("!", sourceX, markerY + 1);
+        context.restore();
+      }
+
       context.save();
-      context.globalAlpha = 0.14 + intensity * 0.27;
+      context.globalAlpha = 0.09 + intensity * 0.27;
       for (var puff = 0; puff < 11; puff += 1) {
-        var age = (elapsed * 0.00006 + puff / 11 + offset) % 1;
-        var drift = Math.sin(elapsed * 0.00042 + puff * 2 + offset * 8);
+        var age = (elapsed * 0.00006 + puff / 11 + vent.offset) % 1;
+        var drift = Math.sin(elapsed * 0.00042 + puff * 2 + vent.offset * 8);
         var puffX = sourceX + drift * width * (0.014 + age * 0.018);
         var puffY = ground - height * (0.035 + age * (0.11 + intensity * 0.31));
         var radiusX = width * (0.009 + age * 0.014);
@@ -218,7 +291,7 @@
 
       if (intensity > 0.06) {
         var tip = ground - plumeHeight;
-        var sway = Math.sin(elapsed * 0.002 + offset * 7) * width * 0.009;
+        var sway = Math.sin(elapsed * 0.002 + vent.offset * 7) * width * 0.009;
         context.save();
         context.globalAlpha = Math.min(0.94, intensity * 1.2);
         context.lineCap = "round";
@@ -239,8 +312,8 @@
         context.restore();
 
         for (var spray = 0; spray < 13; spray += 1) {
-          var sprayAge = (cycle * 2.1 + spray / 13) % 1;
-          var sprayX = sourceX + (randomValue(spray, offset) - 0.5) * width * 0.055 * intensity;
+          var sprayAge = (state.phase * 2.1 + spray / 13) % 1;
+          var sprayX = sourceX + (randomValue(spray, vent.offset) - 0.5) * width * 0.055 * intensity;
           var sprayY = tip + plumeHeight * sprayAge * 0.73;
           context.fillStyle = "rgba(187, 251, 239, " + (intensity * (1 - sprayAge) * 0.65) + ")";
           context.beginPath();
@@ -300,9 +373,8 @@
         return false;
       }
 
-      var vents = [0.56, 0.69, 0.86];
       for (var index = 0; index < vents.length; index += 1) {
-        var ventX = width * vents[index];
+        var ventX = width * vents[index].position;
         var ventY = surfaceAt(ventX) - size.height * 0.48;
         var ventRadius = width * (index === 2 ? 0.021 : 0.024);
         var distanceX = x - ventX;
@@ -329,17 +401,66 @@
       return true;
     }
 
+    function activeRouteBlockAt(x, feetY, elapsed) {
+      var size = playerSize();
+      var centerY = feetY - size.height * 0.48;
+      var radius = size.width * 0.28;
+      for (var index = 0; index < vents.length; index += 1) {
+        var vent = vents[index];
+        var state = getVentState(vent, elapsed);
+        if (state.stage !== "erupting") {
+          continue;
+        }
+        var ventX = width * vent.position;
+        var ventY = surfaceAt(ventX) - size.height * 0.48;
+        if (Math.abs(x - ventX) < width * 0.066 + radius &&
+            Math.abs(centerY - ventY) < size.height * 0.42) {
+          return { vent: vent, cycle: state.cycle };
+        }
+      }
+      return null;
+    }
+
+    function showHazardAlert(vent) {
+      if (!hazardAlert) {
+        return;
+      }
+      var ventNumber = vents.indexOf(vent) + 1;
+      hazardAlert.textContent = "VENT " + ventNumber + " ERUPTING — ROUTE BLOCKED. JUMP OVER OR WAIT.";
+      hazardAlert.classList.add("is-visible");
+      window.clearTimeout(hazardAlertTimer);
+      hazardAlertTimer = window.setTimeout(function () {
+        hazardAlert.classList.remove("is-visible");
+      }, 2400);
+    }
+
+    function triggerHazardCollision(blockage, direction) {
+      player.hazardFlash = 1;
+      player.bump = 0.95;
+      player.recoil = 0.18;
+      player.vx = -direction * width * 0.12;
+      player.facing = -direction;
+      player.targetX = null;
+      player.lastHazardId = blockage.vent.id;
+      player.lastHazardCycle = blockage.cycle;
+      showHazardAlert(blockage.vent);
+    }
+
     function playerNeedsFrame() {
       return !!player && (
         keys.left || keys.right || jumpQueued || player.targetX !== null ||
-        Math.abs(player.vx) > 0.2 || !player.grounded || player.bump > 0
+        Math.abs(player.vx) > 0.2 || !player.grounded || player.bump > 0 || player.hazardFlash > 0
       );
     }
 
-    function updatePlayer(delta) {
+    function updatePlayer(delta, elapsed) {
       var size = playerSize();
       var direction = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      if (direction !== 0) {
+      if (player.recoil > 0) {
+        player.recoil = Math.max(0, player.recoil - delta);
+        direction = 0;
+        player.targetX = null;
+      } else if (direction !== 0) {
         player.targetX = null;
       } else if (player.targetX !== null) {
         var remaining = player.targetX - player.x;
@@ -372,10 +493,16 @@
         player.targetX = null;
       }
       var nextX = player.x + movement;
-      if (movement !== 0 && !canOccupy(nextX, player.y)) {
+      var blockage = movement !== 0 ? activeRouteBlockAt(nextX, player.y, elapsed) : null;
+      if (movement !== 0 && (blockage || !canOccupy(nextX, player.y))) {
         player.vx = 0;
         player.targetX = null;
-        player.bump = 0.45;
+        if (blockage &&
+            (player.lastHazardId !== blockage.vent.id || player.lastHazardCycle !== blockage.cycle)) {
+          triggerHazardCollision(blockage, direction || player.facing);
+        } else {
+          player.bump = 0.45;
+        }
       } else {
         player.x = nextX;
       }
@@ -397,6 +524,7 @@
       }
       player.walkTime += Math.abs(player.vx) * delta / Math.max(1, width) * 33;
       player.bump = Math.max(0, player.bump - delta * 2.8);
+      player.hazardFlash = Math.max(0, player.hazardFlash - delta * 2.4);
 
       if (pointer.active) {
         var desiredAngle = Math.atan2(pointer.y - (player.y - size.height * 0.72), pointer.x - player.x);
@@ -515,6 +643,33 @@
         context.beginPath();
         context.arc(player.x, player.y - size.height * 0.48, size.width * (0.8 + player.bump * 0.35), 0, Math.PI * 2);
         context.stroke();
+        context.restore();
+      }
+
+      if (player.hazardFlash > 0) {
+        context.save();
+        context.globalAlpha = player.hazardFlash;
+        context.strokeStyle = "#ff795c";
+        context.shadowColor = "#ff684f";
+        context.shadowBlur = 14;
+        context.lineWidth = 2;
+        context.beginPath();
+        context.arc(player.x, player.y - size.height * 0.48, size.width * (1.1 + (1 - player.hazardFlash) * 1.3), 0, Math.PI * 2);
+        context.stroke();
+        for (var spark = 0; spark < 6; spark += 1) {
+          var angle = spark / 6 * Math.PI * 2 + now * 0.004;
+          var distance = size.width * (0.8 + (1 - player.hazardFlash) * 1.9);
+          context.fillStyle = spark % 2 === 0 ? "#ffd08b" : "#ff815b";
+          context.beginPath();
+          context.arc(
+            player.x + Math.cos(angle) * distance,
+            player.y - size.height * 0.48 + Math.sin(angle) * distance,
+            1.5 + player.hazardFlash,
+            0,
+            Math.PI * 2
+          );
+          context.fill();
+        }
         context.restore();
       }
     }
@@ -743,8 +898,9 @@
         context.restore();
       }
 
-      drawGeyser(0.56, elapsed, 0.11);
-      drawGeyser(0.69, elapsed, 0.61);
+      vents.forEach(function (vent) {
+        drawGeyser(vent, elapsed);
+      });
 
       var groundMist = context.createLinearGradient(0, height * 0.72, 0, height * 0.86);
       groundMist.addColorStop(0, "rgba(166, 227, 212, 0)");
@@ -771,7 +927,7 @@
       var frameInterval = playerNeedsFrame() ? 1000 / 60 : 1000 / 30;
       if (now - lastFrame >= frameInterval) {
         var delta = lastFrame === 0 ? 1 / 30 : Math.min(0.05, (now - lastFrame) / 1000);
-        updatePlayer(delta);
+        updatePlayer(delta, reducedMotion ? 0 : now - startTime);
         draw(now);
         lastFrame = now;
         if (reducedMotion && !playerNeedsFrame()) {
@@ -844,6 +1000,7 @@
         if (intersectionObserver) {
           intersectionObserver.disconnect();
         }
+        window.clearTimeout(hazardAlertTimer);
       }
     });
   }
