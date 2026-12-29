@@ -15,11 +15,14 @@
     var visible = true;
     var lastFrame = 0;
     var startTime = performance.now();
+    var paused = false;
+    var pausedAt = 0;
     var lastLightning = startTime;
     var lightningAt = -1000;
     var nextLightning = 4300;
     var stars = [];
     var embers = [];
+    var vaporMotes = [];
     var rocks = [];
     var width = 1;
     var height = 1;
@@ -109,6 +112,18 @@
           drift: randomValue(emberSeed, 6) * width * 0.018 + 3,
           phase: randomValue(emberSeed, 7.2) * Math.PI * 2,
           heat: randomValue(emberSeed, 8.4)
+        });
+      }
+
+      vaporMotes = [];
+      for (var moteIndex = 0; moteIndex < Math.min(22, Math.floor(width / 24)); moteIndex += 1) {
+        vaporMotes.push({
+          x: random() * width,
+          y: random() * height * 0.76,
+          radius: random() * 1.2 + 0.45,
+          speed: random() * 0.015 + 0.007,
+          drift: random() * width * 0.012 + 2,
+          phase: random() * Math.PI * 2
         });
       }
 
@@ -249,6 +264,58 @@
       });
     }
 
+    function drawVaporMotes(elapsed) {
+      vaporMotes.forEach(function (mote) {
+        var rise = reducedMotion ? 0 : elapsed * mote.speed;
+        var moteY = ((mote.y - rise) % (height + 12) + height + 12) % (height + 12);
+        var moteX = mote.x + (reducedMotion ? 0 : Math.sin(elapsed * 0.0007 + mote.phase) * mote.drift);
+        var flicker = reducedMotion ? 0.3 : 0.18 + (Math.sin(elapsed * 0.002 + mote.phase) + 1) * 0.11;
+        context.save();
+        context.globalAlpha = flicker;
+        context.strokeStyle = "#c7eee2";
+        context.lineWidth = mote.radius;
+        context.shadowColor = "#9ce6d8";
+        context.shadowBlur = 8;
+        context.beginPath();
+        context.moveTo(moteX, moteY);
+        context.lineTo(moteX - mote.drift * 0.12, moteY + mote.radius * 3);
+        context.stroke();
+        context.restore();
+      });
+    }
+
+    function drawLightBeams(elapsed, lightning) {
+      var pulse = reducedMotion ? 0.62 : 0.48 + (Math.sin(elapsed * 0.0007) + 1) * 0.14;
+      var beams = [
+        { source: 0.8, destination: 0.64, width: 0.12, color: "255, 188, 129" },
+        { source: 0.77, destination: 0.91, width: 0.105, color: "255, 130, 88" },
+        { source: 0.69, destination: 0.47, width: 0.08, color: "160, 226, 215" }
+      ];
+      context.save();
+      context.globalCompositeOperation = "screen";
+      beams.forEach(function (beam, index) {
+        var topX = width * beam.source;
+        var bottomX = width * beam.destination +
+          (reducedMotion ? 0 : Math.sin(elapsed * 0.00035 + index) * width * 0.012);
+        var topY = height * (0.12 + index * 0.025);
+        var bottomY = height * 0.76;
+        var beamGradient = context.createLinearGradient(topX, topY, bottomX, bottomY);
+        beamGradient.addColorStop(0, "rgba(" + beam.color + ", 0.01)");
+        beamGradient.addColorStop(0.44, "rgba(" + beam.color + ", " + (0.075 + lightning * 0.08) + ")");
+        beamGradient.addColorStop(1, "rgba(" + beam.color + ", 0)");
+        context.globalAlpha = pulse;
+        context.fillStyle = beamGradient;
+        context.beginPath();
+        context.moveTo(topX - width * 0.008, topY);
+        context.lineTo(bottomX - width * beam.width, bottomY);
+        context.lineTo(bottomX + width * beam.width, bottomY);
+        context.lineTo(topX + width * 0.008, topY);
+        context.closePath();
+        context.fill();
+      });
+      context.restore();
+    }
+
     function drawLightning(intensity) {
       if (intensity <= 0) {
         return;
@@ -256,11 +323,18 @@
 
       var glow = intensity * 0.9;
       context.save();
+      var flash = context.createRadialGradient(
+        width * 0.66, height * 0.12, 0, width * 0.66, height * 0.12, width * 0.4
+      );
+      flash.addColorStop(0, "rgba(207, 246, 255, " + (intensity * 0.23) + ")");
+      flash.addColorStop(1, "rgba(151, 218, 235, 0)");
+      context.fillStyle = flash;
+      context.fillRect(0, 0, width, height * 0.68);
       context.globalAlpha = intensity;
       context.strokeStyle = "#d7fff4";
       context.shadowColor = "#9ce7ff";
-      context.shadowBlur = 19 * intensity;
-      context.lineWidth = 1.7;
+      context.shadowBlur = 25 * intensity;
+      context.lineWidth = 2;
       context.beginPath();
       context.moveTo(width * 0.68, height * 0.05);
       context.lineTo(width * 0.66, height * 0.17);
@@ -276,6 +350,14 @@
       context.beginPath();
       context.moveTo(width * 0.665, height * 0.19);
       context.lineTo(width * 0.62, height * 0.28);
+      context.stroke();
+      context.globalAlpha = intensity * 0.82;
+      context.beginPath();
+      context.moveTo(width * 0.66, height * 0.17);
+      context.lineTo(width * 0.71, height * 0.22);
+      context.lineTo(width * 0.7, height * 0.29);
+      context.moveTo(width * 0.65, height * 0.24);
+      context.lineTo(width * 0.59, height * 0.31);
       context.stroke();
       context.restore();
     }
@@ -1041,7 +1123,8 @@
     }
 
     function draw(now) {
-      var elapsed = reducedMotion ? 0 : now - startTime;
+      var visualTime = paused ? pausedAt : now;
+      var elapsed = reducedMotion ? 0 : visualTime - startTime;
       context.clearRect(0, 0, width, height);
 
       var sky = context.createLinearGradient(0, 0, 0, height);
@@ -1073,10 +1156,10 @@
         context.fill();
       });
 
-      var lightning = Math.max(0, 1 - (now - lightningAt) / 520);
-      if (!reducedMotion && now - lastLightning > nextLightning) {
-        lightningAt = now;
-        lastLightning = now;
+      var lightning = Math.max(0, 1 - (visualTime - lightningAt) / 520);
+      if (!reducedMotion && !paused && visualTime - lastLightning > nextLightning) {
+        lightningAt = visualTime;
+        lastLightning = visualTime;
         nextLightning = 8500 + random() * 7500;
         lightning = 1;
       }
@@ -1084,6 +1167,7 @@
         context.fillStyle = "rgba(172, 219, 235, " + (lightning * 0.12) + ")";
         context.fillRect(0, 0, width, height * 0.63);
       }
+      drawLightBeams(elapsed, lightning);
 
       var distantHaze = context.createLinearGradient(0, height * 0.48, 0, height * 0.83);
       distantHaze.addColorStop(0, "rgba(225, 153, 116, 0)");
@@ -1190,7 +1274,8 @@
         drawMovingObstacle(obstacle, elapsed);
       });
       drawEmbers(elapsed);
-      drawExplorer(now);
+        drawVaporMotes(elapsed);
+      drawExplorer(visualTime);
 
       var vignette = context.createLinearGradient(0, 0, 0, height);
       vignette.addColorStop(0, "rgba(4, 10, 12, 0.14)");
@@ -1221,7 +1306,7 @@
     }
 
     function updateAnimation() {
-      var shouldRun = visible && !document.hidden && (!reducedMotion || playerNeedsFrame());
+      var shouldRun = visible && !document.hidden && !paused && (!reducedMotion || playerNeedsFrame());
       if (shouldRun && !running) {
         running = true;
         lastFrame = 0;
@@ -1275,18 +1360,40 @@
         }
         eruptionHandler = handler;
       },
+      setPaused: function (nextPaused) {
+        if (typeof nextPaused !== "boolean") {
+          throw new Error("The geothermal world pause state must be a boolean.");
+        }
+        if (paused === nextPaused) {
+          return;
+        }
+        paused = nextPaused;
+        if (paused) {
+          pausedAt = performance.now();
+        } else {
+          var pauseDuration = performance.now() - pausedAt;
+          startTime += pauseDuration;
+          lastLightning += pauseDuration;
+          lightningAt += pauseDuration;
+          pausedAt = 0;
+          draw(performance.now());
+        }
+        updateAnimation();
+      },
       setPressureCycle: function (milliseconds) {
         if (!Number.isFinite(milliseconds) || milliseconds <= 0) {
           throw new Error("The geyser pressure cycle must be a positive duration.");
         }
         eruptionPeriod = milliseconds;
-        draw(performance.now());
+        if (!paused) {
+          draw(performance.now());
+        }
       },
       setEnvironment: function (nextEnvironment) {
         environment = nextEnvironment === "split-lane" || nextEnvironment === "finale"
           ? nextEnvironment
           : "basin";
-        if (reducedMotion) {
+        if (reducedMotion && !paused) {
           draw(performance.now());
         } else {
           updateAnimation();

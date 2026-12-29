@@ -11,6 +11,25 @@
     document.getElementById("sound-volume-value"),
     document.getElementById("sound-status")
   );
+  var appShell = document.querySelector(".app-shell");
+  var menuOverlay = document.getElementById("menu-overlay");
+  var menuDialog = document.getElementById("menu-dialog");
+  var menuViews = document.querySelectorAll("[data-menu-view]");
+  var menuOpenButton = document.getElementById("menu-open-button");
+  var settingsOpenButton = document.getElementById("settings-open-button");
+  var pauseGameButton = document.getElementById("pause-game-button");
+  var menuResumeButton = document.getElementById("menu-resume-button");
+  var menuStartLabels = document.querySelectorAll("[data-menu-start-label]");
+  var menuProgressNote = document.getElementById("menu-progress-note");
+  var menuPauseCopy = document.getElementById("menu-pause-copy");
+  var pausePrimaryButton = document.querySelector(
+    '[data-menu-view="pause"] [data-menu-action="resume"]'
+  );
+  var menuIsOpen = false;
+  var currentMenuScreen = "main";
+  var previousMenuScreen = "main";
+  var menuReturnFocus = null;
+  var menuCloseTimer = 0;
   var LEVEL_CONFIGS = {
     1: {
       roundLimit: 5,
@@ -144,6 +163,12 @@
   var roundTimer = 0;
   var roundDeadline = 0;
   var advanceTimeout = 0;
+  var advanceDeadline = 0;
+  var pausedRoundRemainingMs = 0;
+  var pausedAdvanceRemainingMs = 0;
+  var expeditionPaused = false;
+  var pausedRunLevel = 1;
+  var pausedLevelChanged = false;
   var ROUND_DURATION_SECONDS = BEGINNER_DURATION_SECONDS;
   var activeRoundDurationSeconds = ROUND_DURATION_SECONDS;
   var nextRoundBonusSeconds = 0;
@@ -167,6 +192,182 @@
     var seconds = totalSeconds % 60;
     return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
   }
+
+  function updateMenuControls() {
+    var state = game.getState();
+    var levelName = currentLevel === 4 ? "Caldera Convergence" : "Level " + currentLevel;
+    menuStartLabels.forEach(function (label) {
+      label.textContent = "Begin " + levelName;
+    });
+    var instructionStartLabel = document.querySelector(
+      '[data-menu-view="instructions"] [data-menu-start-label]'
+    );
+    var instructionStart = instructionStartLabel.closest("button");
+    var canResume = state.active && expeditionPaused && !pausedLevelChanged;
+    instructionStart.setAttribute("data-menu-action", canResume ? "resume" : "start");
+    instructionStartLabel.textContent = canResume ? "Resume expedition" : "Begin " + levelName;
+    menuResumeButton.hidden = !canResume;
+    pausePrimaryButton.setAttribute("data-menu-action", canResume ? "resume" : "start");
+    pausePrimaryButton.querySelector("span:first-child").textContent = canResume
+      ? "Resume expedition"
+      : "Begin selected level";
+    menuPauseCopy.textContent = pausedLevelChanged
+      ? "A new level is selected. Begin it to replace your suspended run, or return to the level map."
+      : "Your timer and the volcanic world are paused until you return.";
+    menuOpenButton.textContent = state.active && !expeditionPaused ? "PAUSE" : "MENU";
+    menuOpenButton.setAttribute("aria-label", state.active && !expeditionPaused
+      ? "Pause the expedition and open the menu"
+      : "Open the expedition menu");
+    pauseGameButton.hidden = !state.active || sessionFinished;
+    if (menuProgressNote) {
+      menuProgressNote.textContent = "SELECTED · " + levelName.toUpperCase();
+    }
+  }
+
+  function showMenuScreen(screen) {
+    var activeView = null;
+    currentMenuScreen = screen;
+    menuViews.forEach(function (view) {
+      var selected = view.getAttribute("data-menu-view") === screen;
+      view.hidden = !selected;
+      view.classList.remove("is-entering");
+      if (selected) {
+        activeView = view;
+      }
+    });
+    if (!activeView) {
+      throw new Error("Unknown expedition menu screen: " + screen);
+    }
+    menuDialog.setAttribute("aria-labelledby", activeView.querySelector("h2").id);
+    if (screen === "levels") {
+      updateLevelSelection();
+    }
+    activeView.classList.add("is-entering");
+    if (menuIsOpen) {
+      var firstControl = activeView.querySelector("button:not(:disabled), input:not(:disabled)");
+      if (firstControl) {
+        firstControl.focus();
+      }
+    }
+  }
+
+  function openMenu(screen) {
+    var activeRun = game.getState().active && !sessionFinished;
+    if (activeRun && !expeditionPaused) {
+      pauseExpedition();
+    }
+    if (!menuIsOpen) {
+      menuReturnFocus = document.activeElement;
+      menuIsOpen = true;
+      menuOverlay.hidden = false;
+      menuOverlay.classList.remove("is-closing");
+      window.clearTimeout(menuCloseTimer);
+      appShell.inert = true;
+      document.body.classList.add("menu-open");
+    }
+    if (screen && screen !== "main" && screen !== "pause") {
+      previousMenuScreen = activeRun ? "pause" : "main";
+    }
+    menuOverlay.classList.add("is-visible");
+    showMenuScreen(screen || (activeRun ? "pause" : "main"));
+  }
+
+  function closeMenu() {
+    if (!menuIsOpen) {
+      return;
+    }
+    menuIsOpen = false;
+    menuOverlay.classList.remove("is-visible");
+    menuOverlay.classList.add("is-closing");
+    appShell.inert = false;
+    document.body.classList.remove("menu-open");
+    updateLevelSelection();
+    window.clearTimeout(menuCloseTimer);
+    menuCloseTimer = window.setTimeout(function () {
+      menuOverlay.hidden = true;
+      menuOverlay.classList.remove("is-closing");
+    }, 220);
+    var focusTarget = menuReturnFocus && menuReturnFocus.isConnected
+      ? menuReturnFocus
+      : menuOpenButton;
+    menuReturnFocus = null;
+    if (focusTarget && typeof focusTarget.focus === "function") {
+      focusTarget.focus();
+    }
+  }
+
+  function navigateMenu(screen) {
+    previousMenuScreen = currentMenuScreen;
+    showMenuScreen(screen);
+  }
+
+  menuDialog.addEventListener("click", function (event) {
+    var target = event.target.closest("button");
+    if (!target || target.disabled) {
+      return;
+    }
+    var nextScreen = target.getAttribute("data-menu-screen");
+    if (nextScreen) {
+      navigateMenu(nextScreen);
+      return;
+    }
+    var action = target.getAttribute("data-menu-action");
+    if (action === "start" || action === "restart") {
+      closeMenu();
+      restartLevel();
+    } else if (action === "resume") {
+      resumeExpedition();
+    } else if (action === "back") {
+      showMenuScreen(previousMenuScreen);
+    } else if (action === "main-menu") {
+      showMenuScreen("main");
+    }
+  });
+
+  menuDialog.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (currentMenuScreen === "pause") {
+        resumeExpedition();
+      } else if (currentMenuScreen !== "main") {
+        showMenuScreen(previousMenuScreen);
+      } else if (game.getState().active && expeditionPaused) {
+        showMenuScreen("pause");
+      }
+      return;
+    }
+    if (event.key !== "Tab") {
+      return;
+    }
+    var activeView = menuDialog.querySelector("[data-menu-view]:not([hidden])");
+    var focusable = activeView.querySelectorAll(
+      "button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])"
+    );
+    if (!focusable.length) {
+      event.preventDefault();
+      menuDialog.focus();
+      return;
+    }
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  menuOpenButton.addEventListener("click", function () {
+    openMenu();
+  });
+  settingsOpenButton.addEventListener("click", function () {
+    openMenu("settings");
+  });
+  pauseGameButton.addEventListener("click", function () {
+    openMenu("pause");
+  });
 
   function loadLevelProgress() {
     try {
@@ -203,9 +404,15 @@
       var level = Number(button.getAttribute("data-level-select"));
       var unlocked = level <= highestUnlockedLevel;
       var selected = level === currentLevel;
-      button.disabled = !unlocked || game.getState().active;
+      var menuSelection = button.hasAttribute("data-menu-level");
+      button.disabled = !unlocked || (game.getState().active &&
+        !(menuSelection && menuIsOpen && currentMenuScreen === "levels"));
       button.classList.toggle("is-active", selected);
+      button.classList.toggle("is-unlocked", unlocked);
       button.setAttribute("aria-pressed", String(selected));
+      button.setAttribute("aria-label", unlocked
+        ? "Level " + level + (selected ? ", selected" : ", unlocked")
+        : "Level " + level + ", locked");
       button.querySelector("[data-level-access]").textContent = !unlocked
         ? "LOCKED"
         : selected ? "SELECTED" : "UNLOCKED";
@@ -229,6 +436,7 @@
     levelFourAccess.textContent = !levelFourUnlocked
       ? "LOCKED"
       : currentLevel === 4 ? "SELECTED" : "UNLOCKED";
+    updateMenuControls();
   }
 
   function updateLevelPresentation() {
@@ -551,8 +759,14 @@
   levelSelectButtons.forEach(function (button) {
     button.addEventListener("click", function () {
       var level = Number(button.getAttribute("data-level-select"));
-      if (game.getState().active || level > highestUnlockedLevel || !LEVEL_CONFIGS[level]) {
+      var menuLevel = button.hasAttribute("data-menu-level");
+      if ((game.getState().active &&
+          !(menuLevel && menuIsOpen && currentMenuScreen === "levels")) ||
+          level > highestUnlockedLevel || !LEVEL_CONFIGS[level]) {
         return;
+      }
+      if (game.getState().active && expeditionPaused) {
+        pausedLevelChanged = level !== pausedRunLevel;
       }
       currentLevel = level;
       puzzleStep = 1;
@@ -655,6 +869,56 @@
     roundDeadline = 0;
   }
 
+  function pauseExpedition() {
+    if (expeditionPaused) {
+      return;
+    }
+    expeditionPaused = true;
+    pausedRunLevel = currentLevel;
+    pausedLevelChanged = false;
+    if (roundDeadline) {
+      pausedRoundRemainingMs = Math.max(1, roundDeadline - Date.now());
+      window.clearInterval(roundTimer);
+      roundTimer = 0;
+      roundDeadline = 0;
+    }
+    if (advanceTimeout) {
+      pausedAdvanceRemainingMs = Math.max(1, advanceDeadline - Date.now());
+      window.clearTimeout(advanceTimeout);
+      advanceTimeout = 0;
+      advanceDeadline = 0;
+    }
+    geothermalWorld.setPaused(true);
+    updateMenuControls();
+  }
+
+  function resumeExpedition() {
+    if (pausedLevelChanged) {
+      showMenuScreen("levels");
+      return;
+    }
+    expeditionPaused = false;
+    geothermalWorld.setPaused(false);
+    var state = game.getState();
+    if (pausedRoundRemainingMs > 0 && state.active && !state.answered) {
+      roundDeadline = Date.now() + pausedRoundRemainingMs;
+      roundTimer = window.setInterval(updateTimer, 100);
+      updateTimer();
+    }
+    if (pausedAdvanceRemainingMs > 0 && state.active && state.answered) {
+      advanceDeadline = Date.now() + pausedAdvanceRemainingMs;
+      advanceTimeout = window.setTimeout(function () {
+        advanceTimeout = 0;
+        advanceDeadline = 0;
+        advanceRound();
+      }, pausedAdvanceRemainingMs);
+    }
+    pausedRoundRemainingMs = 0;
+    pausedAdvanceRemainingMs = 0;
+    closeMenu();
+    updateMenuControls();
+  }
+
   function updateTimer() {
     if (!roundDeadline) {
       return;
@@ -698,6 +962,7 @@
     stopRoundTimer();
     window.clearTimeout(advanceTimeout);
     advanceTimeout = 0;
+    advanceDeadline = 0;
     activeRoundDurationSeconds = ROUND_DURATION_SECONDS + bonusSeconds;
     roundDeadline = Date.now() + activeRoundDurationSeconds * 1000;
     timerValue.textContent = formatDuration(activeRoundDurationSeconds);
@@ -754,7 +1019,12 @@
     updateProgress(result.state);
     updateLevelObjectives(result.state);
     updateSamplesRemaining(result.state);
-    advanceTimeout = window.setTimeout(advanceRound, 1300);
+    advanceDeadline = Date.now() + 1300;
+    advanceTimeout = window.setTimeout(function () {
+      advanceTimeout = 0;
+      advanceDeadline = 0;
+      advanceRound();
+    }, 1300);
   }
 
   function showSample(sample, state) {
@@ -802,6 +1072,7 @@
     updateProgress(state);
     updateLevelObjectives(state);
     updatePuzzlePresentation();
+    updateLevelSelection();
     startRoundTimer(bonusSeconds);
   }
 
@@ -822,6 +1093,7 @@
     stopRoundTimer();
     window.clearTimeout(advanceTimeout);
     advanceTimeout = 0;
+    advanceDeadline = 0;
     sessionFinished = true;
     nextRoundBonusSeconds = 0;
     sampleName.textContent = won ? "Level " + currentLevel + " complete" : "Level " + currentLevel + " ended";
@@ -905,6 +1177,7 @@
     restartLevelButton.querySelector("span:first-child").textContent = "Restart Level " + currentLevel;
     levelResultScreen.hidden = false;
     updateModeControls();
+    updateMenuControls();
     (continueLevelButton.hidden ? restartLevelButton : continueLevelButton).focus();
   }
 
@@ -916,6 +1189,13 @@
     stopRoundTimer();
     window.clearTimeout(advanceTimeout);
     advanceTimeout = 0;
+    advanceDeadline = 0;
+    pausedRoundRemainingMs = 0;
+    pausedAdvanceRemainingMs = 0;
+    expeditionPaused = false;
+    pausedRunLevel = currentLevel;
+    pausedLevelChanged = false;
+    geothermalWorld.setPaused(false);
     Object.keys(animationTimers).forEach(function (key) {
       window.clearTimeout(animationTimers[key]);
     });
@@ -1201,4 +1481,5 @@
   });
   loadLevelProgress();
   updateGameModePresentation();
+  openMenu("main");
 })();

@@ -11,7 +11,7 @@ Open `index.html` in a modern browser, or serve the project directory with any s
 - `index.html` — semantic page structure and accessible controls
 - `styles.css` — responsive layout, components, and visual system
 - `js/audio.js` — generated ambient music and synthesized interface, match, and eruption effects
-- `js/geothermal-world.js` — animated volcanic landscape with giant geysers, glowing magma, drifting embers, steam, and lightning
+- `js/geothermal-world.js` — animated volcanic landscape with light shafts, ember and vapor particles, glowing magma, steam, and branching lightning
 - `js/elements.js` — six elemental emission/absorption fingerprints and advanced beam-angle calibrations
 - `js/spectroscope.js` — responsive Canvas 2D spectrum renderer with adjustable incident angle, prism dispersion, and slit width
 - `js/game.js` — standalone game state and scoring
@@ -31,9 +31,11 @@ Winning Level 3 unlocks the final Caldera Convergence: ten samples, seven synchr
 
 Split Lane mode layers two parallel geothermal routes and drifting steam into the field scene. It gives 60 seconds per sample and splits each element’s full absorption pattern between two independently evaluated lanes. Both lane patterns must be aligned together to synchronize the lock. Consecutive synchronized locks use the existing combo score multiplier and award bonus time; its countdown warnings are gentler than Field Challenge.
 
+The opening expedition menu includes campaign level selection, a field guide, and sound settings. During a run, use Pause or the MENU button to suspend the countdown and geothermal animation; resume, restart the level, switch levels, and adjust audio from the pause menu. Menu screens and game results transition with reduced-motion support.
+
 The session HUD tracks the countdown, score, correct-answer combo, misses, current level, and sample progress.
 
-Original Web Audio ambience and synthesized effects play after the first user interaction. Open the music-note control to toggle all audio or adjust the master volume; spectral locks, misses, buttons, geyser eruptions, and the final sequence each have distinct cues.
+Original Web Audio ambience and synthesized effects play after the first user interaction. Open Sound Settings from the menu or header to toggle all audio or adjust the master volume; spectral locks, misses, buttons, geyser eruptions, and the final sequence each have distinct cues.
 
 Focus the geothermal scene, then use the left/right arrow keys or A/D to walk the field explorer and Space to jump. Rotating vent rings telegraph staggered eruptions that temporarily block the ground route; jump over an active plume or wait for it to cool. Moving, spinning slag rocks cross the jump path. Collisions knock the explorer back and, during an active sample, cost five seconds. Click or tap the landscape to walk toward a location; the headlamp follows the pointer.
 

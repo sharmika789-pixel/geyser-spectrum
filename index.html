@@ -5,17 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f3f4ec">
     <meta name="description" content="Explore the light of the geyser field in a hands-on spectroscope lab.">
-    <title>Geyser Spectrum — Field Lab</title>
+    <title>Geyser Spectrum — Caldera Field Lab</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=13">
+    <link rel="stylesheet" href="styles.css?v=14">
     <script src="js/elements.js?v=4" defer></script>
     <script src="js/audio.js?v=1" defer></script>
-    <script src="js/geothermal-world.js?v=9" defer></script>
+    <script src="js/geothermal-world.js?v=10" defer></script>
     <script src="js/spectroscope.js?v=11" defer></script>
     <script src="js/game.js?v=11" defer></script>
-    <script src="js/main.js?v=20" defer></script>
+    <script src="js/main.js?v=21" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -30,15 +30,10 @@
         </nav>
         <div class="field-status">
           <span class="status-dot"></span><span>FIELD SESSION</span><span class="status-divider"></span><span id="session-score">00 PTS</span>
-          <details class="audio-console">
-            <summary aria-label="Open sound controls" title="Sound controls"><span aria-hidden="true">♫</span></summary>
-            <div class="audio-popover" role="group" aria-label="Game audio controls">
-              <div class="audio-popover-heading"><span>FIELD AUDIO</span><span id="sound-status" role="status" aria-live="polite">Sound starts with your first interaction.</span></div>
-              <button class="audio-toggle" id="sound-toggle" type="button" aria-pressed="true" aria-label="Mute all game audio">SOUND ON</button>
-              <label for="sound-volume">MASTER VOLUME <output id="sound-volume-value" for="sound-volume">32%</output></label>
-              <input id="sound-volume" type="range" min="0" max="100" value="32" step="1" aria-valuetext="32 percent">
-            </div>
-          </details>
+          <button class="header-action" id="menu-open-button" type="button" aria-haspopup="dialog">MENU</button>
+          <button class="header-sound-button" id="settings-open-button" type="button" aria-label="Open sound settings" title="Sound settings">
+            <span aria-hidden="true">♫</span>
+          </button>
         </div>
       </header>
 
@@ -125,7 +120,13 @@
 
           <aside class="game-card" aria-labelledby="game-title">
             <div class="game-play" id="game-play">
-            <div class="game-topline"><span id="game-mode-title">GUIDED BEGINNER</span><span class="round-label" id="round-label">READY</span></div>
+            <div class="game-topline">
+              <span id="game-mode-title">GUIDED BEGINNER</span>
+              <span class="round-label" id="round-label">READY</span>
+              <button class="game-pause-button" id="pause-game-button" type="button" hidden>
+                <span aria-hidden="true">Ⅱ</span> PAUSE
+              </button>
+            </div>
             <div class="game-mode-picker" role="group" aria-label="Choose a game mode">
               <button class="game-mode-button is-active" type="button" data-game-mode="beginner" aria-pressed="true">BEGINNER · GUIDED</button>
               <button class="game-mode-button" type="button" data-game-mode="challenge" aria-pressed="false">FIELD CHALLENGE</button>
@@ -274,6 +275,139 @@
       </main>
 
       <footer class="page-footer"><span>GEYSER SPECTRUM <span aria-hidden="true">©</span> 2026</span><span>BUILT FOR THE CURIOUS <span class="footer-spark" aria-hidden="true">✳</span></span></footer>
+    </div>
+
+    <div class="menu-overlay is-visible" id="menu-overlay">
+      <section class="menu-dialog" id="menu-dialog" role="dialog" aria-modal="true"
+        aria-labelledby="menu-main-title" tabindex="-1">
+        <div class="menu-dialog-topline">
+          <span class="menu-brand"><span class="menu-brand-mark" aria-hidden="true">✳</span> GEYSER SPECTRUM</span>
+          <span class="menu-location"><span class="menu-live-dot"></span> YELLOWSTONE · 44° N</span>
+        </div>
+
+        <section class="menu-view is-entering" data-menu-view="main" aria-labelledby="menu-main-title">
+          <div class="menu-hero">
+            <p class="menu-kicker">FIELD EXPEDITION <span>—</span> CALDERA SECTOR 01</p>
+            <h2 id="menu-main-title">Follow the light.<br><span>Find the elements.</span></h2>
+            <p class="menu-intro">Read the spectrum, tune your prism, and unlock the secrets hidden in the geyser steam.</p>
+            <div class="menu-main-actions">
+              <button class="menu-primary-button" type="button" data-menu-action="start">
+                <span data-menu-start-label>Begin Level 1</span><span aria-hidden="true">↗</span>
+              </button>
+              <button class="menu-secondary-button" id="menu-resume-button" type="button" data-menu-action="resume" hidden>
+                RESUME CURRENT RUN <span aria-hidden="true">▶</span>
+              </button>
+              <button class="menu-secondary-button" type="button" data-menu-screen="levels">CHOOSE LEVEL <span aria-hidden="true">⌄</span></button>
+            </div>
+          </div>
+          <div class="menu-feature-row">
+            <button class="menu-feature-button" type="button" data-menu-screen="instructions">
+              <span class="menu-feature-icon" aria-hidden="true">◎</span>
+              <span><strong>Field guide</strong><small>Controls & how to play</small></span>
+              <span class="menu-feature-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="menu-feature-button" type="button" data-menu-screen="settings">
+              <span class="menu-feature-icon menu-feature-audio" aria-hidden="true">♫</span>
+              <span><strong>Sound settings</strong><small>Music, effects & volume</small></span>
+              <span class="menu-feature-arrow" aria-hidden="true">↗</span>
+            </button>
+          </div>
+          <div class="menu-bottom-note"><span>WASD / ARROWS TO MOVE</span><span>SPACE TO JUMP</span><span>CLICK THE BASIN TO WALK</span></div>
+        </section>
+
+        <section class="menu-view" data-menu-view="levels" aria-labelledby="menu-levels-title" hidden>
+          <div class="menu-screen-heading">
+            <p class="menu-kicker">CAMPAIGN MAP <span>—</span> PROGRESS SAVES AUTOMATICALLY</p>
+            <h2 id="menu-levels-title">Choose your <span>descent.</span></h2>
+            <p>Complete a field run to open the next pressure zone.</p>
+          </div>
+          <div class="menu-level-grid" role="group" aria-label="Choose an unlocked campaign level">
+            <button class="menu-level-card is-active" type="button" data-menu-level data-level-select="1" aria-pressed="true">
+              <span class="menu-level-number">01</span>
+              <span class="menu-level-copy"><strong>First light</strong><small>Guided · single target</small></span>
+              <span class="menu-level-access" data-level-access="1">SELECTED</span>
+            </button>
+            <button class="menu-level-card" type="button" data-menu-level data-level-select="2" aria-pressed="false">
+              <span class="menu-level-number">02</span>
+              <span class="menu-level-copy"><strong>Rising pressure</strong><small>More samples · quicker vents</small></span>
+              <span class="menu-level-access" data-level-access="2">LOCKED</span>
+            </button>
+            <button class="menu-level-card" type="button" data-menu-level data-level-select="3" aria-pressed="false">
+              <span class="menu-level-number">03</span>
+              <span class="menu-level-copy"><strong>Spectral descent</strong><small>Three-step elemental locks</small></span>
+              <span class="menu-level-access" data-level-access="3">LOCKED</span>
+            </button>
+            <button class="menu-level-card menu-level-final" type="button" data-menu-level data-level-select="4" aria-pressed="false">
+              <span class="menu-level-number">04</span>
+              <span class="menu-level-copy"><strong>Caldera convergence</strong><small>Twin lanes · final eruption</small></span>
+              <span class="menu-level-access" data-level-access="4">LOCKED</span>
+            </button>
+          </div>
+          <div class="menu-screen-actions">
+            <button class="menu-secondary-button" type="button" data-menu-action="back">BACK</button>
+            <button class="menu-primary-button" type="button" data-menu-action="start">
+              <span data-menu-start-label>Begin Level 1</span><span aria-hidden="true">↗</span>
+            </button>
+          </div>
+          <p class="menu-progress-note" id="menu-progress-note" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="menu-view" data-menu-view="instructions" aria-labelledby="menu-instructions-title" hidden>
+          <div class="menu-screen-heading">
+            <p class="menu-kicker">FIELD GUIDE <span>—</span> YOUR FIRST SAMPLE</p>
+            <h2 id="menu-instructions-title">Read the <span>signal.</span></h2>
+            <p>Every element leaves a fingerprint in the light rising from the basin.</p>
+          </div>
+          <div class="menu-instruction-grid">
+            <article class="menu-instruction-card"><span>01 / IDENTIFY</span><strong>Compare the emission lines</strong><p>Choose the element whose colored wavelength pattern matches the sample.</p></article>
+            <article class="menu-instruction-card"><span>02 / CALIBRATE</span><strong>Shape the spectrum</strong><p>Set the incident beam when asked, then tune prism angle and slit width to bring targets onto the bright lines.</p></article>
+            <article class="menu-instruction-card"><span>03 / SURVIVE</span><strong>Watch the vents</strong><p>Use ← / → or A / D to move and Space to jump over eruptions and moving slag. A collision costs time.</p></article>
+          </div>
+          <div class="menu-guide-tip"><span aria-hidden="true">✦</span><p>Beginner mode offers generous time and one target. Advanced levels add multi-step puzzles, moving steam, and synchronized spectral lanes.</p></div>
+          <div class="menu-screen-actions">
+            <button class="menu-secondary-button" type="button" data-menu-action="back">BACK</button>
+            <button class="menu-primary-button" type="button" data-menu-action="start">
+              <span data-menu-start-label>Begin Level 1</span><span aria-hidden="true">↗</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="menu-view" data-menu-view="settings" aria-labelledby="menu-settings-title" hidden>
+          <div class="menu-screen-heading">
+            <p class="menu-kicker">FIELD EQUIPMENT <span>—</span> PERSONALIZE YOUR RUN</p>
+            <h2 id="menu-settings-title">Sound & <span>ambience.</span></h2>
+            <p>Adjust the original synthesized soundtrack and field effects.</p>
+          </div>
+          <div class="menu-audio-panel" role="group" aria-label="Game audio controls">
+            <div class="menu-audio-heading"><span>GEOTHERMAL AUDIO</span><span id="sound-status" role="status" aria-live="polite">Sound starts with your first interaction.</span></div>
+            <button class="audio-toggle" id="sound-toggle" type="button" aria-pressed="true" aria-label="Mute all game audio">SOUND ON</button>
+            <label for="sound-volume">MASTER VOLUME <output id="sound-volume-value" for="sound-volume">32%</output></label>
+            <input id="sound-volume" type="range" min="0" max="100" value="32" step="1" aria-valuetext="32 percent">
+          </div>
+          <div class="menu-screen-actions">
+            <button class="menu-secondary-button" type="button" data-menu-action="back">BACK</button>
+            <button class="menu-primary-button" type="button" data-menu-action="back">DONE <span aria-hidden="true">✓</span></button>
+          </div>
+        </section>
+
+        <section class="menu-view" data-menu-view="pause" aria-labelledby="menu-pause-title" hidden>
+          <div class="menu-screen-heading menu-pause-heading">
+            <p class="menu-kicker">FIELD SESSION SUSPENDED <span>—</span> SAFE TO TAKE A BREATH</p>
+            <h2 id="menu-pause-title">The basin can <span>wait.</span></h2>
+            <p id="menu-pause-copy">Your timer and the volcanic world are paused until you return.</p>
+          </div>
+          <div class="menu-pause-actions">
+            <button class="menu-primary-button" type="button" data-menu-action="resume"><span>Resume expedition</span><span aria-hidden="true">▶</span></button>
+            <button class="menu-pause-option" type="button" data-menu-screen="instructions"><span>⌖</span> Field guide <span aria-hidden="true">↗</span></button>
+            <button class="menu-pause-option" type="button" data-menu-screen="settings"><span>♫</span> Sound settings <span aria-hidden="true">↗</span></button>
+            <button class="menu-pause-option" type="button" data-menu-screen="levels"><span>◈</span> Change level <span aria-hidden="true">↗</span></button>
+            <button class="menu-pause-option menu-pause-restart" type="button" data-menu-action="restart"><span>↻</span> Restart this level <span aria-hidden="true">↗</span></button>
+            <button class="menu-pause-option" type="button" data-menu-action="main-menu"><span>⌂</span> Main menu <span aria-hidden="true">↗</span></button>
+          </div>
+        </section>
+
+        <div class="menu-dialog-footer"><span>FIELD NOTE 01 <i>·</i> THE LIGHT IS NEVER STILL</span><span>GEYSER SPECTRUM <b>✳</b></span></div>
+      </section>
     </div>
   </body>
 </html>
